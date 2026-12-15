@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, Chip } from "@heroui/react";
-import { CalendarPlus, ClipboardCopy, Trash2 } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ClipboardCopy, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useClock } from "@/components/calling/use-clock";
 import { AppSwitch } from "@/components/app-switch";
-import { Dot, Panel, PanelHead } from "@/components/kit";
+import { Panel, PanelHead } from "@/components/kit";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -39,6 +39,11 @@ function ConversionRow({ label, children, accent }: { label: string; children: R
   );
 }
 
+type GhlState =
+  | { status: "loading" }
+  | { status: "error"; error: string }
+  | { status: "ready"; calendarName: string; slotMinutes: number; free: Set<number> };
+
 export function SchedulerWorkspace() {
   const nowMs = useClock();
 
@@ -51,15 +56,68 @@ export function SchedulerWorkspace() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [entries, setEntries] = useState<LoggedEntry[]>([]);
+  const [booking, setBooking] = useState({ name: "", phone: "", email: "" });
+  const [submitting, setSubmitting] = useState(false);
 
   const today = nowMs === null ? null : isoFromDate(new Date(nowMs));
   const effectiveStart = startDate ?? today;
   const meta = CUSTOMER_TZ_META[customerTz];
 
-  const days = useMemo(
+  const baseDays = useMemo(
     () => (effectiveStart ? generateTwoDaySlots(customerTz, effectiveStart) : null),
     [customerTz, effectiveStart],
   );
+
+  // Range of the two-day grid, used to ask GHL for free slots.
+  const range = useMemo(() => {
+    const all = baseDays?.flatMap((d) => d.slots.map((s) => s.utcMs)) ?? [];
+    return all.length ? { start: Math.min(...all), end: Math.max(...all) + 3_600_000 } : null;
+  }, [baseDays]);
+
+  // GHL availability, keyed by request so stale responses are ignored and "loading" is derived.
+  const [reloadTick, setReloadTick] = useState(0);
+  const requestKey = range ? `${range.start}-${range.end}#${reloadTick}` : "";
+  const [ghlResult, setGhlResult] = useState<{ key: string; state: GhlState } | null>(null);
+  const ghl: GhlState = useMemo(
+    () => (ghlResult && ghlResult.key === requestKey ? ghlResult.state : { status: "loading" }),
+    [ghlResult, requestKey],
+  );
+  const loadGhl = useCallback(() => setReloadTick((t) => t + 1), []);
+
+  useEffect(() => {
+    if (!range) return;
+    let cancelled = false;
+    fetch(`/api/ghl/slots?start=${range.start}&end=${range.end}`, { cache: "no-store" })
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok || json.error) throw new Error(json.error ?? `HTTP ${res.status}`);
+        return {
+          status: "ready",
+          calendarName: json.calendarName,
+          slotMinutes: json.slotMinutes,
+          free: new Set<number>(json.free),
+        } satisfies GhlState;
+      })
+      .catch((err: Error) => ({ status: "error", error: err.message }) satisfies GhlState)
+      .then((state) => {
+        if (!cancelled) setGhlResult({ key: requestKey, state });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range, requestKey]);
+
+  // A slot is bookable only when it passes both windows AND is free on the GHL calendar.
+  const days = useMemo(() => {
+    if (!baseDays || ghl.status !== "ready") return baseDays;
+    return baseDays.map((d) => ({
+      ...d,
+      slots: d.slots.map((s) => {
+        if (!s.isDualValid || ghl.free.has(s.utcMs)) return s;
+        return { ...s, isDualValid: false, filterReason: `Not free in ${ghl.calendarName}'s GHL calendar` };
+      }),
+    }));
+  }, [baseDays, ghl]);
 
   const slotMap = useMemo(() => {
     const m = new Map<string, Slot>();
@@ -117,6 +175,51 @@ export function SchedulerWorkspace() {
     }
   };
 
+  const bookInGhl = async () => {
+    if (!selected) return;
+    if (!booking.name.trim()) {
+      toast.warning("Add the prospect's name first.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/ghl/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...booking,
+          startMs: selected.utcMs,
+          minutes: ghl.status === "ready" ? ghl.slotMinutes : 30,
+          tz: selected.customerTz,
+          notes: label,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error ?? `HTTP ${res.status}`);
+      setEntries((cur) => [
+        {
+          id: selected.id,
+          customerTz: selected.customerTz,
+          customerDateStr: selected.customerDateStr,
+          customerTimeStr: selected.customerTimeStr,
+          easternTimeStr: selected.easternTimeStr,
+          pakistanTimeStr: selected.pakistanTimeStr,
+          label: `Booked in GHL · ${booking.name.trim()}${label.trim() ? ` · ${label.trim()}` : ""}`,
+        },
+        ...cur,
+      ]);
+      toast.success(`Booked ${booking.name.trim()} for ${selected.customerDateStr} at ${selected.customerTimeStr}.`);
+      setBooking({ name: "", phone: "", email: "" });
+      setLabel("");
+      setSelectedId(null);
+      loadGhl();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const copyDetails = async () => {
     if (!selected) return;
     try {
@@ -145,10 +248,17 @@ export function SchedulerWorkspace() {
           description="A slot is bookable only when it falls inside the customer window (9:15 AM – 4:30 PM) and the Pakistan window (6:00 PM – 2:30 AM PKT)."
           actions={
             <>
-              <Chip size="sm" variant="secondary">
-                <Dot tone="accent" className="animate-pulse" />
-                ET · Customer · PKT in sync
+              <Chip size="sm" variant="secondary" color={ghl.status === "error" ? "danger" : ghl.status === "ready" ? "success" : "default"}>
+                <CalendarCheck className="size-3.5" />
+                {ghl.status === "loading"
+                  ? "Loading GHL calendar…"
+                  : ghl.status === "error"
+                    ? "GHL calendar unavailable"
+                    : `${ghl.calendarName} · GHL live`}
               </Chip>
+              <Button size="sm" variant="tertiary" isIconOnly aria-label="Refresh GHL availability" onPress={loadGhl}>
+                <RefreshCw className={ghl.status === "loading" ? "size-3.5 animate-spin" : "size-3.5"} />
+              </Button>
               <Button
                 size="sm"
                 variant="primary"
@@ -235,6 +345,17 @@ export function SchedulerWorkspace() {
               <AppSwitch isSelected={showFiltered} onChange={setShowFiltered} ariaLabel="Show filtered slots" />
             </div>
           </div>
+
+          {ghl.status === "error" ? (
+            <Alert status="danger">
+              <Alert.Content>
+                <Alert.Title>Couldn&apos;t load the GHL calendar</Alert.Title>
+                <Alert.Description>
+                  {ghl.error}. Slots below use the call windows only, so check availability in GHL before booking.
+                </Alert.Description>
+              </Alert.Content>
+            </Alert>
+          ) : null}
 
           <Alert status="accent">
             <Alert.Content>
@@ -404,6 +525,54 @@ export function SchedulerWorkspace() {
                     >
                       Clear
                     </Button>
+                  </div>
+
+                  <div className="space-y-3 rounded-lg border bg-secondary/40 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="label-mono">Book in GHL</div>
+                      <span className="text-[11px] text-muted">
+                        {ghl.status === "ready" ? `${ghl.calendarName} · ${ghl.slotMinutes} min` : "Basit calendar"}
+                      </span>
+                    </div>
+                    <Input
+                      aria-label="Prospect name"
+                      placeholder="Prospect name *"
+                      value={booking.name}
+                      onChange={(e) => setBooking((b) => ({ ...b, name: e.target.value }))}
+                      className="h-9 bg-card"
+                      autoComplete="off"
+                    />
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                      <Input
+                        aria-label="Phone"
+                        placeholder="Phone"
+                        value={booking.phone}
+                        onChange={(e) => setBooking((b) => ({ ...b, phone: e.target.value }))}
+                        className="h-9 bg-card font-mono text-[13px]"
+                        autoComplete="off"
+                      />
+                      <Input
+                        aria-label="Email"
+                        type="email"
+                        placeholder="Email"
+                        value={booking.email}
+                        onChange={(e) => setBooking((b) => ({ ...b, email: e.target.value }))}
+                        className="h-9 bg-card"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="md"
+                      fullWidth
+                      isDisabled={submitting || selectedBlocked || !selected.isDualValid}
+                      onPress={bookInGhl}
+                    >
+                      <CalendarCheck className="size-4" /> {submitting ? "Booking…" : "Book appointment in GHL"}
+                    </Button>
+                    <p className="text-[11px] leading-snug text-muted">
+                      Creates or updates the contact in GHL and books it on the calendar. The note above goes into the appointment.
+                    </p>
                   </div>
 
                   <Button variant="secondary" size="md" fullWidth onPress={copyDetails}>
