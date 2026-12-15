@@ -1,0 +1,217 @@
+{
+ "meta": {
+  "Class 1": {
+   "label": "Class 1",
+   "summary": "Direct DM + Offer Outreach",
+   "description": "Class 1 script flow: direct DM desk check, offer outreach framing, callback slot, and backup owner."
+  },
+  "Class 2": {
+   "label": "Class 2",
+   "summary": "Discover Outreach Owner (Offer)",
+   "description": "Class 2 script flow: identify who handles outreach of the offer, capture their name, and set callback/channel."
+  },
+  "Class 3": {
+   "label": "Class 3",
+   "summary": "Founder / Treatment Outreach",
+   "description": "Class 3 script flow: founder/DM check paired with primary treatment outreach and callback scheduling."
+  },
+  "Class 4": {
+   "label": "Class 4",
+   "summary": "Research + Treatment Discovery",
+   "description": "Class 4 script flow: pre-call clinic check and treatment outreach discovery with gatekeeper/SMS follow-up."
+  },
+  "Class 5": {
+   "label": "Class 5",
+   "summary": "Direct DM + Treatment Outreach",
+   "description": "Class 5 script flow: direct DM check using primary treatment outreach, callback window, and value statement."
+  }
+ },
+ "scripts": {
+  "Class 1": {
+   "live": [
+    {
+     "id": "cl1_l1",
+     "step": "1. Opening",
+     "tonality": "Warm & Curious",
+     "text": "Hi, sorry if I missed it. Who am I speaking with at {{clinic_name}}?"
+    },
+    {
+     "id": "cl1_l2",
+     "step": "2. Ask for DM",
+     "tonality": "Confident & Natural",
+     "text": "Is {{dm_name}} on her desk?"
+    },
+    {
+     "id": "cl1_l3",
+     "step": "3. If Not Available",
+     "tonality": "Helpful & Specific",
+     "text": "Should I call {{dm_name}} around {{callback_time}}, or tomorrow at {{slot_2}}?"
+    },
+    {
+     "id": "cl1_l4",
+     "step": "4. Gatekeeper Question",
+     "tonality": "Clear & Concise",
+     "text": "It is regarding outreach of {{offer_name}} for {{clinic_name}} in {{location}}."
+    },
+    {
+     "id": "cl1_l5",
+     "step": "5. Backup & Value Hook",
+     "tonality": "Outcome-Focused",
+     "text": "Apart from {{dm_name}}, who else looks after outreach of {{offer_name}}? We help patients in {{location}} discover {{offer_name}}."
+    }
+   ],
+   "voicemail": [
+    {
+     "id": "cl1_v1",
+     "step": "Voicemail — Class 1",
+     "tonality": "Calm & Clear",
+     "text": "{{clinic_name}}, this message is for {{dm_name}} regarding outreach of {{offer_name}}. Please call {{sdr_name}} back or reach out via {{channels}}."
+    }
+   ]
+  },
+  "Class 2": {
+   "live": [
+    {
+     "id": "cl2_l1",
+     "step": "1. Opening",
+     "tonality": "Warm & Polite",
+     "text": "Hi, sorry if I missed it. Who am I speaking with?"
+    },
+    {
+     "id": "cl2_l2",
+     "step": "2. Discover Owner",
+     "tonality": "Direct & Curious",
+     "text": "Who looks after outreach of {{offer_name}} at {{clinic_name}}?"
+    },
+    {
+     "id": "cl2_l3",
+     "step": "3. Ask for Name",
+     "tonality": "Conversational",
+     "text": "Is {{dm_name}} at her desk right now?"
+    },
+    {
+     "id": "cl2_l4",
+     "step": "4. Callback & Channel",
+     "tonality": "Flexible & Clear",
+     "text": "Should I try around {{callback_time}} or {{slot_2}}? What is the best way to reach out — {{channels}}?"
+    }
+   ],
+   "voicemail": [
+    {
+     "id": "cl2_v1",
+     "step": "Voicemail — Class 2",
+     "tonality": "Crisp & Actionable",
+     "text": "This message is for the person who looks after {{offer_name}} at {{clinic_name}}. Please share the responsible contact and best extension with {{sdr_name}}."
+    }
+   ]
+  },
+  "Class 3": {
+   "live": [
+    {
+     "id": "cl3_l1",
+     "step": "1. Opening",
+     "tonality": "Warm & Respectful",
+     "text": "Hi, sorry if I missed it. Who am I speaking with at {{clinic_name}}?"
+    },
+    {
+     "id": "cl3_l2",
+     "step": "2. Founder / Treatment Check",
+     "tonality": "Confident",
+     "text": "Is {{dm_name}} at their desk, or who looks after outreach of {{treatment_name}}?"
+    },
+    {
+     "id": "cl3_l3",
+     "step": "3. Purpose & Value",
+     "tonality": "Clear & Focused",
+     "text": "Regarding outreach of {{treatment_name}} — helping more patients in {{location}} discover {{treatment_name}}."
+    },
+    {
+     "id": "cl3_l4",
+     "step": "4. Next Step",
+     "tonality": "Polite",
+     "text": "Should I call back around {{callback_time}} or {{slot_2}} via {{channels}}?"
+    }
+   ],
+   "voicemail": [
+    {
+     "id": "cl3_v1",
+     "step": "Voicemail — Class 3",
+     "tonality": "Clear & Direct",
+     "text": "{{clinic_name}}, this message is for {{dm_name}} regarding outreach of {{treatment_name}} in {{location}}. This is {{sdr_name}}."
+    }
+   ]
+  },
+  "Class 4": {
+   "live": [
+    {
+     "id": "cl4_l1",
+     "step": "1. Pre-Call Check",
+     "tonality": "Internal Prep",
+     "text": "Confirm {{treatment_name}} and {{location}} details for {{clinic_name}} before speaking."
+    },
+    {
+     "id": "cl4_l2",
+     "step": "2. Opening",
+     "tonality": "Warm & Curious",
+     "text": "Hi, sorry if I missed it. Who am I speaking with?"
+    },
+    {
+     "id": "cl4_l3",
+     "step": "3. Treatment Discovery",
+     "tonality": "Conversational",
+     "text": "Who looks after outreach of {{treatment_name}} at {{clinic_name}} in {{location}}?"
+    },
+    {
+     "id": "cl4_l4",
+     "step": "4. Callback / Channel",
+     "tonality": "Helpful",
+     "text": "Should I follow up at {{slot_2}} or connect via {{channels}}?"
+    }
+   ],
+   "voicemail": [
+    {
+     "id": "cl4_v1",
+     "step": "Voicemail — Class 4",
+     "tonality": "Polite & Clear",
+     "text": "This message is for the person handling outreach of {{treatment_name}} at {{clinic_name}}. Please message {{sdr_name}} with the best contact details."
+    }
+   ]
+  },
+  "Class 5": {
+   "live": [
+    {
+     "id": "cl5_l1",
+     "step": "1. Opening",
+     "tonality": "Warm & Curious",
+     "text": "Hi, sorry if I missed it. Who am I speaking with?"
+    },
+    {
+     "id": "cl5_l2",
+     "step": "2. Direct DM Check",
+     "tonality": "Confident & Familiar",
+     "text": "Is {{dm_name}} on her desk?"
+    },
+    {
+     "id": "cl5_l3",
+     "step": "3. Callback & Gatekeeper",
+     "tonality": "Clear & Concise",
+     "text": "Should I call {{dm_name}} around {{callback_time}}? It is regarding outreach of {{treatment_name}} in {{location}}."
+    },
+    {
+     "id": "cl5_l4",
+     "step": "4. Backup & Value",
+     "tonality": "Outcome-Focused",
+     "text": "Apart from {{dm_name}}, who else handles outreach of {{treatment_name}} for {{clinic_name}}?"
+    }
+   ],
+   "voicemail": [
+    {
+     "id": "cl5_v1",
+     "step": "Voicemail — Class 5",
+     "tonality": "Calm & Unhurried",
+     "text": "{{clinic_name}}, this message is for {{dm_name}} regarding outreach of {{treatment_name}}. Please call {{sdr_name}} back."
+    }
+   ]
+  }
+ }
+}

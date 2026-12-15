@@ -1,0 +1,191 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@heroui/styles";
+
+/*
+ * One palette feeds both libraries.
+ *
+ * shadcn and HeroUI v3 both claim --background / --foreground / --border /
+ * --radius (same meaning, so they simply agree) and also --muted / --accent
+ * (different meaning). Resolution used here:
+ *   --muted   = secondary TEXT colour (HeroUI semantics). shadcn components in
+ *               src/components/ui use `bg-secondary` for tinted surfaces instead.
+ *   --accent  = the brand teal (HeroUI semantics). shadcn menu hover uses
+ *               `bg-secondary` instead of `bg-accent`.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  color-scheme: light;
+
+  /* paper + ink */
+  --background: oklch(0.972 0.005 95);
+  --foreground: oklch(0.2 0.02 255);
+  --card: oklch(0.996 0.002 95);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.996 0.002 95);
+  --popover-foreground: var(--foreground);
+
+  /* brand: deep teal, lifted from the original calling screen (#335c67) */
+  --accent: oklch(0.43 0.06 205);
+  --accent-foreground: oklch(0.985 0.003 95);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+
+  /* quiet surfaces + text */
+  --secondary: oklch(0.953 0.007 95);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.5 0.016 255);
+  --muted-foreground: var(--muted);
+
+  /* hairlines */
+  --border: oklch(0.905 0.008 95);
+  --separator: oklch(0.925 0.007 95);
+  --input: oklch(0.86 0.01 95);
+  --ring: var(--accent);
+  --focus: var(--accent);
+
+  /* status: small, saturated, used for dots/chips only */
+  --success: oklch(0.5 0.11 155);
+  --success-foreground: oklch(0.985 0.003 95);
+  --warning: oklch(0.72 0.14 75);
+  --warning-foreground: oklch(0.22 0.04 75);
+  --danger: oklch(0.55 0.2 25);
+  --danger-foreground: oklch(0.985 0.003 95);
+  --destructive: var(--danger);
+
+  /* HeroUI surfaces */
+  --surface: var(--card);
+  --surface-secondary: var(--secondary);
+  --surface-tertiary: oklch(0.935 0.008 95);
+  --overlay: var(--popover);
+  --default: var(--secondary);
+  --default-foreground: var(--foreground);
+  --field-background: var(--card);
+  --field-foreground: var(--foreground);
+  --field-border-width: 1px;
+  --field-border: var(--input);
+
+  --radius: 0.5rem;
+
+  /* Emil Kowalski's strong curves: never the built-in CSS easings */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 22%, transparent);
+  }
+}
+
+/* Mono micro-label, borrowed from the dimensional-drawing title block. */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Numbers must not jitter when they change. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pressable things acknowledge the press. */
+@utility press {
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Hatch fill for unavailable regions (the drawing convention for "not usable"). */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in oklab, var(--foreground) 8%, transparent) 5px 6px
+  );
+}
+
+/* Live script variable pills */
+.var-filled {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--accent) 45%, transparent);
+  border-radius: 4px;
+  padding: 0 0.3em;
+  font-weight: 600;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.var-missing {
+  background: color-mix(in oklab, var(--warning) 22%, transparent);
+  color: oklch(0.42 0.08 70);
+  box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--warning) 70%, transparent);
+  border-radius: 4px;
+  padding: 0 0.3em;
+  font-weight: 600;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

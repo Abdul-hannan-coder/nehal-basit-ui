@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2-Day Dual-Window Appointment Scheduler</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F5F3FF;
+      color: #0F172A;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-purple-200 selection:text-purple-950">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-purple-200/80 shadow-xs">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-700 via-indigo-700 to-blue-700 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">2-Day Dual-Window Appointment Scheduler</h1>
+          <p class="text-xs text-slate-500">15-Min Slots • Customer Window (9:15 AM – 4:30 PM) &amp; PKT Window (6:00 PM – 2:30 AM)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs font-bold">
+          <span class="w-2 h-2 rounded-full bg-purple-600 pulse-dot"></span>
+          <span>Eastern + Customer + PKT Sync</span>
+        </span>
+        <button
+          id="schedNewEntryBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer"
+        >
+          + New Entry
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Scheduler Workspace -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Top Control Panel: Customer TZ, 2-Day Date, Half-Day Filter & Maximization Tip -->
+    <section class="bg-white rounded-2xl border-2 border-purple-200 shadow-sm overflow-hidden">
+      <div class="bg-gradient-to-r from-purple-700 via-indigo-700 to-blue-700 px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-white">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-purple-200 block">2-Day Slot Marking • 15-Minute Call Gap</span>
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Scheduler Controls &amp; Dual-Window Rules</h2>
+        </div>
+        <span class="px-3 py-1 rounded-xl bg-white/15 border border-white/25 text-xs font-bold">
+          Only Slots Inside Both Windows Shown
+        </span>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <!-- Customer Time Zone Selector (Strictly ET, CT, MT, PT) -->
+          <div>
+            <label for="schedCustomerTzSelect" class="block text-xs font-bold text-slate-700 mb-1.5">Customer Time Zone</label>
+            <select id="schedCustomerTzSelect" class="w-full rounded-xl border-2 border-purple-200 bg-purple-50/40 focus:bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-purple-600 transition">
+              <option value="America/New_York">Eastern Time (ET)</option>
+              <option value="America/Chicago">Central Time (CT)</option>
+              <option value="America/Denver">Mountain Time (MT)</option>
+              <option value="America/Los_Angeles">Pacific Time (PT)</option>
+            </select>
+          </div>
+
+          <!-- 2-Day Start Date (Eastern Window Anchor) -->
+          <div>
+            <label for="schedStartDateInput" class="block text-xs font-bold text-slate-700 mb-1.5">Start Date (2-Day Eastern Window)</label>
+            <input id="schedStartDateInput" type="date" class="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition" />
+          </div>
+
+          <!-- Customer Half-Day Filter -->
+          <div>
+            <label for="schedHalfFilterSelect" class="block text-xs font-bold text-slate-700 mb-1.5">Customer Window Half</label>
+            <select id="schedHalfFilterSelect" class="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition">
+              <option value="all">Full Window (9:15 AM – 4:30 PM)</option>
+              <option value="first">1st Half (9:15 AM – 12:40 PM)</option>
+              <option value="second">2nd Half (1:30 PM – 4:30 PM)</option>
+            </select>
+          </div>
+
+          <!-- Inspect Filtered Slots Toggle -->
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-purple-200 bg-purple-50/50 px-3.5 py-2.5">
+            <div>
+              <div class="text-xs font-extrabold text-slate-900">Show Filtered Slots</div>
+              <div class="text-[11px] text-slate-600">View excluded window slots</div>
+            </div>
+            <button
+              id="schedToggleFilteredBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+            >
+              Hidden
+            </button>
+          </div>
+        </div>
+
+        <!-- Slot Maximization Guidance Banner -->
+        <div id="schedMaximizationBanner" class="rounded-2xl border border-purple-200 bg-purple-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"></div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Body: Left = 2-Day 15-Min Slots, Right = Selected Slot Breakdown & Multi-Entry Log -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left 8 Cols: 2-Day Slot Grids -->
+      <div id="schedulerDaysContainer" class="lg:col-span-8 space-y-6"></div>
+
+      <!-- Right 4 Cols: Selected Slot Conversions & Entry Logger -->
+      <aside class="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+        <div class="bg-white rounded-2xl border-2 border-purple-200 shadow-sm overflow-hidden">
+          <div class="bg-slate-900 px-5 py-3.5 flex items-center justify-between gap-2 text-white">
+            <h3 class="text-sm font-extrabold tracking-tight">Selected Slot &amp; Entry Logger</h3>
+            <span id="schedSlotStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/30">
+              No Slot Selected
+            </span>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <!-- Same-Slot Multi-Entry Policy Toggle -->
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-purple-200 bg-purple-50/50 px-3.5 py-2.5">
+              <div>
+                <div class="text-xs font-extrabold text-slate-900">Allow Multiple Entries on Same Slot</div>
+                <div class="text-[11px] text-slate-600">Keep slots selectable for next entries</div>
+              </div>
+              <button
+                id="schedAllowMultiSlotBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer bg-purple-700 text-white border-purple-700"
+              >
+                Enabled
+              </button>
+            </div>
+
+            <!-- Empty State -->
+            <div id="schedEmptySelectionState" class="rounded-xl border border-dashed border-purple-200 bg-purple-50/40 p-5 text-center space-y-1.5">
+              <div class="text-sm font-extrabold text-purple-900">Select an available 15-minute slot</div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Available slots satisfy both the Customer window (9:15 AM – 4:30 PM) and Pakistan Time (6:00 PM – 2:30 AM PKT). Logged slots stay available for next entries unless blocked.
+              </p>
+            </div>
+
+            <!-- Selected Slot Conversion Breakdown -->
+            <div id="schedSelectedDetailsCard" class="hidden space-y-3">
+              <div class="rounded-xl bg-purple-50/70 border border-purple-200 p-3.5">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-purple-700 block">Customer Time Zone</span>
+                <div id="detailCustomerTz" class="text-sm font-extrabold text-slate-900 mt-0.5">—</div>
+              </div>
+
+              <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3.5">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 block">Appointment Time (Customer TZ)</span>
+                <div id="detailCustomerTime" class="text-base font-extrabold text-slate-900 mt-0.5">—</div>
+                <span id="detailCustomerHalfBadge" class="inline-block mt-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-white border border-indigo-200 text-indigo-800">—</span>
+              </div>
+
+              <div class="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 block">Corresponding Eastern Time</span>
+                <div id="detailEasternTime" class="text-sm font-extrabold text-slate-900 mt-0.5">—</div>
+              </div>
+
+              <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3.5">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">Corresponding Pakistan Time</span>
+                <div id="detailPakistanTime" class="text-sm font-extrabold text-slate-900 mt-0.5">—</div>
+              </div>
+
+              <!-- Optional Label / Note for Entry -->
+              <div>
+                <label for="schedEntryLabelInput" class="block text-xs font-bold text-slate-700 mb-1">Entry Label / Note (Optional)</label>
+                <input
+                  id="schedEntryLabelInput"
+                  type="text"
+                  class="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  placeholder="e.g., Slot entry note..."
+                />
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  id="schedConfirmBookingBtn"
+                  type="button"
+                  class="flex-1 py-2.5 px-4 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs sm:text-sm font-extrabold shadow-xs transition cursor-pointer"
+                >
+                  + Add / Log Entry
+                </button>
+                <button
+                  id="schedToggleBlockSlotBtn"
+                  type="button"
+                  class="py-2.5 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition cursor-pointer"
+                >
+                  Block Slot
+                </button>
+                <button
+                  id="schedClearSlotBtn"
+                  type="button"
+                  class="py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+
+              <button
+                id="schedCopyDetailsBtn"
+                type="button"
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/></svg>
+                <span>Copy Slot Details</span>
+              </button>
+            </div>
+
+            <!-- Logged Entries List -->
+            <div class="pt-4 border-t border-slate-100 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-slate-700">Scheduled / Logged Entries</span>
+                <button id="schedClearConfirmedBtn" type="button" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer">
+                  Clear All
+                </button>
+              </div>
+              <div id="schedConfirmedList" class="space-y-2 max-h-64 overflow-y-auto">
+                <p class="text-xs text-slate-400 italic">No entries logged yet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    /*************************************************************************
+     * 1. CONSTANTS & TIME ZONE CONFIGURATION
+     * - Customer Time Zones: Eastern, Central, Mountain, Pacific
+     * - Customer Window: 9:15 AM – 4:30 PM
+     *     1st Half: 9:15 AM – 12:40 PM (with +15m boundary adjustment up to 12:45 PM)
+     *     2nd Half: 1:30 PM – 4:30 PM
+     * - Pakistan Time (PKT, Asia/Karachi): 6:00 PM – 2:30 AM next day
+     * - 2-Day Eastern Window with 15-minute call gaps
+     * - Slot Maximization: 1st Half for Eastern & Central; 2nd Half for Mountain & Pacific
+     *************************************************************************/
+    const PKT_TZ = 'Asia/Karachi';
+    const EASTERN_TZ = 'America/New_York';
+
+    const CUSTOMER_TZ_META = {
+      'America/New_York': {
+        label: 'Eastern Time (ET)',
+        short: 'ET',
+        recommendedHalf: 'first',
+        guidanceTitle: 'Maximize Slots for Eastern Time: Focus on 1st Half (9:15 AM – 12:40 PM)',
+        guidanceText: 'For Eastern & Central customers, 1st Half slots give the strongest overlap inside the 6:00 PM – 2:30 AM PKT call window.'
+      },
+      'America/Chicago': {
+        label: 'Central Time (CT)',
+        short: 'CT',
+        recommendedHalf: 'first',
+        guidanceTitle: 'Maximize Slots for Central Time: Focus on 1st Half (9:15 AM – 12:40 PM)',
+        guidanceText: 'For Eastern & Central customers, 1st Half slots maximize valid 15-minute call options within 6:00 PM – 2:30 AM PKT.'
+      },
+      'America/Denver': {
+        label: 'Mountain Time (MT)',
+        short: 'MT',
+        recommendedHalf: 'second',
+        guidanceTitle: 'Maximize Slots for Mountain Time: Focus on 2nd Half (1:30 PM – 4:30 PM)',
+        guidanceText: 'For Mountain & Pacific customers, 2nd Half slots align best with the 6:00 PM – 2:30 AM PKT call window.'
+      },
+      'America/Los_Angeles': {
+        label: 'Pacific Time (PT)',
+        short: 'PT',
+        recommendedHalf: 'second',
+        guidanceTitle: 'Maximize Slots for Pacific Time: Focus on 2nd Half (1:30 PM – 4:30 PM)',
+        guidanceText: 'For Mountain & Pacific customers, 2nd Half slots maximize valid 15-minute call options within 6:00 PM – 2:30 AM PKT.'
+      }
+    };
+
+    function getDefaultStartDateISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const schedulerState = {
+      customerTz: 'America/New_York',
+      startDate: getDefaultStartDateISO(),
+      halfFilter: 'all', // 'all', 'first', 'second'
+      showFiltered: false,
+      allowMultiSlot: true,
+      blockedSlotIds: [],
+      selectedSlotId: null,
+      entryLabel: '',
+      confirmedSlots: [],
+      slotMap: {}
+    };
+
+    /*************************************************************************
+     * 2. DATE / TIME CONVERSION & DUAL-WINDOW EVALUATION HELPERS
+     *************************************************************************/
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        info: 'bg-slate-900 text-white border-purple-500',
+        error: 'bg-rose-900 text-white border-rose-400'
+      };
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border-l-4 shadow-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text, successMsg = 'Copied to clipboard!') {
+      try {
+        const tempTextarea = document.createElement('textarea');
+        tempTextarea.value = text;
+        tempTextarea.setAttribute('readonly', '');
+        tempTextarea.style.position = 'fixed';
+        tempTextarea.style.left = '-9999px';
+        document.body.appendChild(tempTextarea);
+        tempTextarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(tempTextarea);
+        if (ok) {
+          showToast(successMsg, 'success');
+        } else {
+          showToast('Unable to copy text.', 'error');
+        }
+      } catch (err) {
+        console.error('Copy failed:', err);
+        showToast('Copy failed in this browser context.', 'error');
+      }
+    }
+
+    function getZonedParts(dateObj, timeZone) {
+      const dtf = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+      const parts = dtf.formatToParts(dateObj);
+      const map = {};
+      for (const p of parts) {
+        if (p.type !== 'literal') map[p.type] = p.value;
+      }
+      let hour = parseInt(map.hour, 10);
+      if (hour === 24) hour = 0;
+      return {
+        year: parseInt(map.year, 10),
+        month: parseInt(map.month, 10),
+        day: parseInt(map.day, 10),
+        hour,
+        minute: parseInt(map.minute, 10)
+      };
+    }
+
+    function zonedWallTimeToUtcDate(year, month, day, hour, minute, timeZone) {
+      let utcMs = Date.UTC(year, month - 1, day, hour, minute, 0);
+      for (let i = 0; i < 3; i++) {
+        const parts = getZonedParts(new Date(utcMs), timeZone);
+        const actualAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, 0);
+        const desiredAsUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
+        utcMs += (desiredAsUtc - actualAsUtc);
+      }
+      return new Date(utcMs);
+    }
+
+    function formatZonedTime12h(dateObj, timeZone) {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }).format(dateObj);
+    }
+
+    function formatZonedDateShort(dateObj, timeZone) {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric'
+      }).format(dateObj);
+    }
+
+    function minutesOfDay(hour, minute) {
+      return hour * 60 + minute;
+    }
+
+    /**
+     * Evaluates Customer Time Zone allowed window:
+     * Overall: 9:15 AM – 4:30 PM
+     * 1st Half: 9:15 AM (555m) – 12:40 PM (760m), with +15m boundary adjustment up to 12:45 PM (765m)
+     * 2nd Half: 1:30 PM (810m) – 4:30 PM (990m)
+     */
+    function evaluateCustomerWindow(hour, minute) {
+      const mins = minutesOfDay(hour, minute);
+      const firstHalfStart = 9 * 60 + 15;       // 9:15 AM
+      const firstHalfStrictEnd = 12 * 60 + 40;  // 12:40 PM
+      const firstHalfAdjEnd = 12 * 60 + 45;     // 12:45 PM (+15m slot step adjustment)
+      const secondHalfStart = 13 * 60 + 30;     // 1:30 PM
+      const secondHalfEnd = 16 * 60 + 30;       // 4:30 PM
+
+      if (mins >= firstHalfStart && mins <= firstHalfAdjEnd) {
+        return {
+          valid: true,
+          half: 'first',
+          halfLabel: mins <= firstHalfStrictEnd
+            ? '1st Half (9:15 AM – 12:40 PM)'
+            : '1st Half (+15m Adj. 12:45 PM)',
+          reason: ''
+        };
+      }
+
+      if (mins >= secondHalfStart && mins <= secondHalfEnd) {
+        return {
+          valid: true,
+          half: 'second',
+          halfLabel: '2nd Half (1:30 PM – 4:30 PM)',
+          reason: ''
+        };
+      }
+
+      return {
+        valid: false,
+        half: null,
+        halfLabel: 'Outside Customer Window',
+        reason: 'Outside Customer Window (9:15 AM – 4:30 PM)'
+      };
+    }
+
+    /**
+     * Evaluates Pakistan Time (PKT) allowed window:
+     * 6:00 PM (1080m) through 2:30 AM next day (150m).
+     */
+    function evaluatePktWindow(utcDate) {
+      const pkt = getZonedParts(utcDate, PKT_TZ);
+      const mins = minutesOfDay(pkt.hour, pkt.minute);
+      const pktStart = 18 * 60;       // 6:00 PM
+      const pktEndNextDay = 2 * 60 + 30; // 2:30 AM
+
+      const inPktWindow = (mins >= pktStart) || (mins <= pktEndNextDay);
+      if (inPktWindow) {
+        return { valid: true, reason: '' };
+      }
+
+      return {
+        valid: false,
+        reason: `Outside PKT Window (6:00 PM – 2:30 AM PKT; is ${formatZonedTime12h(utcDate, PKT_TZ)} PKT)`
+      };
+    }
+
+    /*************************************************************************
+     * 3. 2-DAY 15-MINUTE SLOT GENERATOR
+     *************************************************************************/
+    function generateTwoDaySlots() {
+      const customerTz = schedulerState.customerTz;
+      const startIso = schedulerState.startDate || getDefaultStartDateISO();
+      const [baseY, baseM, baseD] = startIso.split('-').map((n) => parseInt(n, 10));
+
+      return [0, 1].map((dayOffset) => {
+        const dayAnchorUtc = new Date(Date.UTC(baseY, baseM - 1, baseD + dayOffset, 12, 0, 0));
+        const etDayParts = getZonedParts(dayAnchorUtc, EASTERN_TZ);
+
+        const slots = [];
+        // 15-minute intervals across Eastern day coverage (8:00 AM ET to 7:30 PM ET)
+        const startMinsEt = 8 * 60;
+        const endMinsEt = 19 * 60 + 30;
+
+        for (let m = startMinsEt; m <= endMinsEt; m += 15) {
+          const etHour = Math.floor(m / 60);
+          const etMin = m % 60;
+          const utcDate = zonedWallTimeToUtcDate(
+            etDayParts.year,
+            etDayParts.month,
+            etDayParts.day,
+            etHour,
+            etMin,
+            EASTERN_TZ
+          );
+
+          const custParts = getZonedParts(utcDate, customerTz);
+          const custCheck = evaluateCustomerWindow(custParts.hour, custParts.minute);
+          const pktCheck = evaluatePktWindow(utcDate);
+          const isDualValid = custCheck.valid && pktCheck.valid;
+
+          let filterReason = '';
+          if (!custCheck.valid && !pktCheck.valid) {
+            filterReason = `${custCheck.reason} & ${pktCheck.reason}`;
+          } else if (!custCheck.valid) {
+            filterReason = custCheck.reason;
+          } else if (!pktCheck.valid) {
+            filterReason = pktCheck.reason;
+          }
+
+          const slotId = `${etDayParts.year}-${etDayParts.month}-${etDayParts.day}_${etHour}:${etMin}`;
+          slots.push({
+            id: slotId,
+            dayIndex: dayOffset,
+            utcDate,
+            customerTz,
+            customerTzLabel: CUSTOMER_TZ_META[customerTz].label,
+            customerDateStr: formatZonedDateShort(utcDate, customerTz),
+            customerTimeStr: formatZonedTime12h(utcDate, customerTz),
+            easternDateStr: formatZonedDateShort(utcDate, EASTERN_TZ),
+            easternTimeStr: formatZonedTime12h(utcDate, EASTERN_TZ),
+            pakistanDateStr: formatZonedDateShort(utcDate, PKT_TZ),
+            pakistanTimeStr: formatZonedTime12h(utcDate, PKT_TZ),
+            half: custCheck.half,
+            halfLabel: custCheck.halfLabel,
+            isDualValid,
+            filterReason
+          });
+        }
+
+        slots.sort((a, b) => a.utcDate.getTime() - b.utcDate.getTime());
+
+        return {
+          dayIndex: dayOffset,
+          dayLabel: dayOffset === 0 ? 'Day 1 (Eastern Window)' : 'Day 2 (Eastern Window)',
+          easternDateLabel: formatZonedDateShort(
+            zonedWallTimeToUtcDate(etDayParts.year, etDayParts.month, etDayParts.day, 12, 0, EASTERN_TZ),
+            EASTERN_TZ
+          ),
+          slots
+        };
+      });
+    }
+
+    /*************************************************************************
+     * 4. RENDERING FUNCTIONS
+     *************************************************************************/
+    function renderScheduler() {
+      const tzMeta = CUSTOMER_TZ_META[schedulerState.customerTz];
+
+      document.getElementById('schedCustomerTzSelect').value = schedulerState.customerTz;
+      document.getElementById('schedStartDateInput').value = schedulerState.startDate;
+      document.getElementById('schedHalfFilterSelect').value = schedulerState.halfFilter;
+
+      const toggleFilteredBtn = document.getElementById('schedToggleFilteredBtn');
+      if (schedulerState.showFiltered) {
+        toggleFilteredBtn.textContent = 'Showing';
+        toggleFilteredBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer bg-purple-700 text-white border-purple-700';
+      } else {
+        toggleFilteredBtn.textContent = 'Hidden';
+        toggleFilteredBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer bg-white text-slate-700 border-slate-300 hover:bg-slate-100';
+      }
+
+      const multiBtn = document.getElementById('schedAllowMultiSlotBtn');
+      if (schedulerState.allowMultiSlot) {
+        multiBtn.textContent = 'Enabled';
+        multiBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer bg-purple-700 text-white border-purple-700';
+      } else {
+        multiBtn.textContent = 'Single Entry';
+        multiBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer bg-white text-slate-700 border-slate-300 hover:bg-slate-100';
+      }
+
+      // Maximization Guidance Banner
+      const isFirstRec = tzMeta.recommendedHalf === 'first';
+      const bannerEl = document.getElementById('schedMaximizationBanner');
+      bannerEl.innerHTML = `
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold uppercase tracking-wider ${
+              isFirstRec ? 'bg-purple-700 text-white' : 'bg-indigo-700 text-white'
+            }">
+              ${isFirstRec ? '1st Half Recommended' : '2nd Half Recommended'}
+            </span>
+            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(tzMeta.guidanceTitle)}</span>
+          </div>
+          <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(tzMeta.guidanceText)}</p>
+        </div>
+        <button
+          type="button"
+          id="schedApplyRecommendedHalfBtn"
+          class="px-4 py-2 rounded-xl bg-white hover:bg-purple-100 border border-purple-300 text-purple-900 text-xs font-extrabold shrink-0 transition cursor-pointer"
+        >
+          Show ${isFirstRec ? '1st Half' : '2nd Half'}
+        </button>
+      `;
+
+      document.getElementById('schedApplyRecommendedHalfBtn').addEventListener('click', () => {
+        schedulerState.halfFilter = tzMeta.recommendedHalf;
+        renderScheduler();
+      });
+
+      // Render 2-Day Slots
+      const days = generateTwoDaySlots();
+      schedulerState.slotMap = {};
+      days.forEach((d) => d.slots.forEach((s) => {
+        schedulerState.slotMap[s.id] = s;
+      }));
+
+      const daysContainer = document.getElementById('schedulerDaysContainer');
+      daysContainer.innerHTML = days.map((dayObj) => {
+        const filteredByWindowAndHalf = dayObj.slots.filter((slot) => {
+          if (!slot.isDualValid && !schedulerState.showFiltered) return false;
+          if (schedulerState.halfFilter === 'first' && slot.half !== 'first') return false;
+          if (schedulerState.halfFilter === 'second' && slot.half !== 'second') return false;
+          return true;
+        });
+
+        const orderedSlots = [...filteredByWindowAndHalf].sort((a, b) => {
+          if (schedulerState.halfFilter === 'all' && a.isDualValid && b.isDualValid) {
+            const aRec = a.half === tzMeta.recommendedHalf ? 0 : 1;
+            const bRec = b.half === tzMeta.recommendedHalf ? 0 : 1;
+            if (aRec !== bRec) return aRec - bRec;
+          }
+          return a.utcDate.getTime() - b.utcDate.getTime();
+        });
+
+        const dualValidCount = dayObj.slots.filter((s) => s.isDualValid).length;
+
+        return `
+          <section class="bg-white rounded-2xl border border-purple-200/90 shadow-xs p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(dayObj.dayLabel)} — ${escapeHtml(dayObj.easternDateLabel)}</h3>
+                <p class="text-xs text-slate-500">15-minute intervals • Dual-window check: Customer (9:15 AM – 4:30 PM) &amp; PKT (6:00 PM – 2:30 AM)</p>
+              </div>
+              <span class="px-3 py-1 rounded-xl bg-purple-100 text-purple-900 text-xs font-extrabold border border-purple-200">
+                ${dualValidCount} Valid Slots (Both Windows)
+              </span>
+            </div>
+
+            ${
+              orderedSlots.length === 0
+                ? `<div class="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs font-semibold text-slate-600">
+                    No slots match the current filter for ${escapeHtml(dayObj.easternDateLabel)}. Try changing the Customer Half filter, Customer Time Zone, or enabling "Show Filtered Slots".
+                   </div>`
+                : `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    ${orderedSlots.map((slot) => {
+                      const isSelected = schedulerState.selectedSlotId === slot.id;
+                      const isRecommended = slot.isDualValid && slot.half === tzMeta.recommendedHalf;
+                      const loggedCount = schedulerState.confirmedSlots.filter((c) => c.id === slot.id).length;
+                      const isExplicitlyBlocked = schedulerState.blockedSlotIds.includes(slot.id);
+                      const isSingleLocked = !schedulerState.allowMultiSlot && loggedCount > 0;
+                      const isUnavailable = !slot.isDualValid || isExplicitlyBlocked || isSingleLocked;
+
+                      if (isUnavailable) {
+                        const reasonText = !slot.isDualValid
+                          ? slot.filterReason
+                          : isExplicitlyBlocked
+                            ? 'Explicitly Blocked (Click to Inspect / Unblock)'
+                            : 'Single-Entry Mode (Entry Already Logged)';
+
+                        return `
+                          <button
+                            type="button"
+                            data-slot-id="${escapeHtml(slot.id)}"
+                            class="sched-slot-btn text-left rounded-xl border border-slate-200 bg-slate-100/80 p-3.5 opacity-75 hover:opacity-100 transition cursor-pointer"
+                          >
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="text-sm font-bold text-slate-600">${escapeHtml(slot.customerTimeStr)} ${escapeHtml(tzMeta.short)}</span>
+                              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                                !slot.isDualValid
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-amber-100 text-amber-800'
+                              }">
+                                ${!slot.isDualValid ? 'Filtered' : isExplicitlyBlocked ? 'Blocked' : `${loggedCount} Logged`}
+                              </span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-1">ET: ${escapeHtml(slot.easternTimeStr)} • PKT: ${escapeHtml(slot.pakistanTimeStr)}</div>
+                            <div class="text-[11px] ${!slot.isDualValid ? 'text-rose-700' : 'text-amber-800'} font-medium mt-1">${escapeHtml(reasonText)}</div>
+                          </button>
+                        `;
+                      }
+
+                      return `
+                        <button
+                          type="button"
+                          data-slot-id="${escapeHtml(slot.id)}"
+                          class="sched-slot-btn text-left rounded-xl border-2 p-3.5 transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-purple-700 bg-purple-100/90 ring-2 ring-purple-400 shadow-sm'
+                              : isRecommended
+                                ? 'border-purple-300 bg-purple-50/50 hover:border-purple-600 hover:bg-purple-50'
+                                : 'border-slate-200 bg-white hover:border-purple-400 hover:bg-purple-50/30'
+                          }"
+                        >
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(slot.customerTimeStr)} ${escapeHtml(tzMeta.short)}</span>
+                            <div class="flex items-center gap-1">
+                              ${
+                                loggedCount > 0
+                                  ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">${loggedCount} Logged</span>`
+                                  : ''
+                              }
+                              ${
+                                isRecommended
+                                  ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-purple-700 text-white">Best Half</span>'
+                                  : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">${slot.half === 'first' ? '1st Half' : '2nd Half'}</span>`
+                              }
+                            </div>
+                          </div>
+                          <div class="text-xs font-semibold text-slate-700 mt-1.5">
+                            ET: <span class="font-bold text-blue-800">${escapeHtml(slot.easternTimeStr)}</span> • PKT: <span class="font-bold text-emerald-800">${escapeHtml(slot.pakistanTimeStr)}</span>
+                          </div>
+                          <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(slot.customerDateStr)} • Click to select</div>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>`
+            }
+          </section>
+        `;
+      }).join('');
+
+      daysContainer.querySelectorAll('.sched-slot-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sId = btn.getAttribute('data-slot-id');
+          const slotObj = schedulerState.slotMap[sId];
+          if (slotObj && !slotObj.isDualValid) {
+            showToast('Slot is outside the Customer (9:15 AM – 4:30 PM) or PKT (6:00 PM – 2:30 AM) window.', 'info');
+            return;
+          }
+          schedulerState.selectedSlotId = sId;
+          renderScheduler();
+        });
+      });
+
+      renderSelectedSlotDetails();
+      renderConfirmedList();
+    }
+
+    function renderSelectedSlotDetails() {
+      const sId = schedulerState.selectedSlotId;
+      const slot = sId ? schedulerState.slotMap[sId] : null;
+
+      const emptyEl = document.getElementById('schedEmptySelectionState');
+      const cardEl = document.getElementById('schedSelectedDetailsCard');
+      const statusBadge = document.getElementById('schedSlotStatusBadge');
+
+      if (!slot) {
+        emptyEl.classList.remove('hidden');
+        cardEl.classList.add('hidden');
+        statusBadge.textContent = 'No Slot Selected';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      cardEl.classList.remove('hidden');
+
+      const isBlocked = schedulerState.blockedSlotIds.includes(slot.id);
+      const loggedCount = schedulerState.confirmedSlots.filter((c) => c.id === slot.id).length;
+      statusBadge.textContent = isBlocked
+        ? 'Slot Blocked'
+        : loggedCount > 0
+          ? `${loggedCount} Logged • Ready`
+          : 'Slot Selected';
+
+      document.getElementById('detailCustomerTz').textContent = slot.customerTzLabel;
+      document.getElementById('detailCustomerTime').textContent = `${slot.customerDateStr} at ${slot.customerTimeStr}`;
+      document.getElementById('detailCustomerHalfBadge').textContent = slot.halfLabel;
+      document.getElementById('detailEasternTime').textContent = `${slot.easternDateStr} at ${slot.easternTimeStr}`;
+      document.getElementById('detailPakistanTime').textContent = `${slot.pakistanDateStr} at ${slot.pakistanTimeStr} PKT`;
+
+      const labelInput = document.getElementById('schedEntryLabelInput');
+      if (labelInput.value !== schedulerState.entryLabel) {
+        labelInput.value = schedulerState.entryLabel;
+      }
+
+      document.getElementById('schedToggleBlockSlotBtn').textContent = isBlocked ? 'Unblock Slot' : 'Block Slot';
+    }
+
+    function formatSelectedSlotSummaryText(slot, label = '') {
+      const lines = [
+        `Customer Time Zone: ${slot.customerTzLabel}`,
+        `Appointment Time (Customer TZ): ${slot.customerDateStr} at ${slot.customerTimeStr} (${slot.halfLabel})`,
+        `Corresponding Eastern Time: ${slot.easternDateStr} at ${slot.easternTimeStr}`,
+        `Corresponding Pakistan Time: ${slot.pakistanDateStr} at ${slot.pakistanTimeStr} PKT`
+      ];
+      if (label && label.trim()) {
+        lines.push(`Entry Note: ${label.trim()}`);
+      }
+      return lines.join('\n');
+    }
+
+    function renderConfirmedList() {
+      const listEl = document.getElementById('schedConfirmedList');
+      const items = schedulerState.confirmedSlots;
+      if (!items.length) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400 italic">No entries logged yet.</p>';
+        return;
+      }
+
+      listEl.innerHTML = items.map((item, idx) => `
+        <div class="rounded-xl border border-purple-200 bg-purple-50/50 p-3 text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-purple-950">#${items.length - idx} • ${escapeHtml(item.customerTimeStr)} (${escapeHtml(CUSTOMER_TZ_META[item.customerTz]?.short || '')})</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold text-emerald-700">${escapeHtml(item.pakistanTimeStr)} PKT</span>
+              <button
+                type="button"
+                data-remove-idx="${idx}"
+                class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-600">${escapeHtml(item.customerDateStr)} • ET: ${escapeHtml(item.easternTimeStr)}</div>
+          ${item.label ? `<div class="text-[11px] font-semibold text-purple-900 bg-white/80 rounded px-2 py-0.5 border border-purple-100">${escapeHtml(item.label)}</div>` : ''}
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-remove-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-remove-idx'), 10);
+          if (!Number.isNaN(idx)) {
+            schedulerState.confirmedSlots.splice(idx, 1);
+            renderScheduler();
+            showToast('Entry removed.', 'info');
+          }
+        });
+      });
+    }
+
+    /*************************************************************************
+     * 5. EVENT BINDINGS
+     *************************************************************************/
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('schedCustomerTzSelect').addEventListener('change', (e) => {
+        schedulerState.customerTz = e.target.value;
+        schedulerState.selectedSlotId = null;
+        renderScheduler();
+      });
+
+      document.getElementById('schedStartDateInput').addEventListener('change', (e) => {
+        if (e.target.value) {
+          schedulerState.startDate = e.target.value;
+          schedulerState.selectedSlotId = null;
+          renderScheduler();
+        }
+      });
+
+      document.getElementById('schedHalfFilterSelect').addEventListener('change', (e) => {
+        schedulerState.halfFilter = e.target.value;
+        renderScheduler();
+      });
+
+      document.getElementById('schedToggleFilteredBtn').addEventListener('click', () => {
+        schedulerState.showFiltered = !schedulerState.showFiltered;
+        renderScheduler();
+      });
+
+      document.getElementById('schedAllowMultiSlotBtn').addEventListener('click', () => {
+        schedulerState.allowMultiSlot = !schedulerState.allowMultiSlot;
+        renderScheduler();
+        showToast(
+          schedulerState.allowMultiSlot
+            ? 'Multiple entries on the same slot enabled.'
+            : 'Single-entry mode enabled for logged slots.',
+          'info'
+        );
+      });
+
+      document.getElementById('schedNewEntryBtn').addEventListener('click', () => {
+        schedulerState.selectedSlotId = null;
+        schedulerState.entryLabel = '';
+        document.getElementById('schedEntryLabelInput').value = '';
+        renderScheduler();
+        showToast('Ready for next entry — select a slot.', 'info');
+      });
+
+      document.getElementById('schedEntryLabelInput').addEventListener('input', (e) => {
+        schedulerState.entryLabel = e.target.value;
+      });
+
+      document.getElementById('schedToggleBlockSlotBtn').addEventListener('click', () => {
+        const sId = schedulerState.selectedSlotId;
+        if (!sId) return;
+        const idx = schedulerState.blockedSlotIds.indexOf(sId);
+        if (idx >= 0) {
+          schedulerState.blockedSlotIds.splice(idx, 1);
+          showToast('Slot unblocked.', 'success');
+        } else {
+          schedulerState.blockedSlotIds.push(sId);
+          showToast('Slot blocked.', 'info');
+        }
+        renderScheduler();
+      });
+
+      document.getElementById('schedClearSlotBtn').addEventListener('click', () => {
+        schedulerState.selectedSlotId = null;
+        schedulerState.entryLabel = '';
+        renderScheduler();
+      });
+
+      document.getElementById('schedConfirmBookingBtn').addEventListener('click', () => {
+        const sId = schedulerState.selectedSlotId;
+        const slot = sId ? schedulerState.slotMap[sId] : null;
+        if (!slot) return;
+
+        if (schedulerState.blockedSlotIds.includes(slot.id)) {
+          showToast('This slot is blocked. Unblock it first to log an entry.', 'error');
+          return;
+        }
+
+        const existingCount = schedulerState.confirmedSlots.filter((c) => c.id === slot.id).length;
+        if (!schedulerState.allowMultiSlot && existingCount > 0) {
+          showToast('Enable "Allow Multiple Entries on Same Slot" to add another entry here.', 'info');
+          return;
+        }
+
+        const labelVal = (document.getElementById('schedEntryLabelInput').value || '').trim();
+        schedulerState.confirmedSlots.unshift({
+          id: slot.id,
+          customerTz: slot.customerTz,
+          customerDateStr: slot.customerDateStr,
+          customerTimeStr: slot.customerTimeStr,
+          easternTimeStr: slot.easternTimeStr,
+          pakistanTimeStr: slot.pakistanTimeStr,
+          label: labelVal
+        });
+
+        schedulerState.entryLabel = '';
+        document.getElementById('schedEntryLabelInput').value = '';
+        renderScheduler();
+        showToast('Entry logged! Slot stays ready for additional entries.', 'success');
+      });
+
+      document.getElementById('schedCopyDetailsBtn').addEventListener('click', () => {
+        const sId = schedulerState.selectedSlotId;
+        const slot = sId ? schedulerState.slotMap[sId] : null;
+        if (!slot) return;
+        const labelVal = (document.getElementById('schedEntryLabelInput').value || '').trim();
+        copyTextToClipboard(formatSelectedSlotSummaryText(slot, labelVal), 'Slot details copied!');
+      });
+
+      document.getElementById('schedClearConfirmedBtn').addEventListener('click', () => {
+        schedulerState.confirmedSlots = [];
+        renderScheduler();
+        showToast('All entries cleared.', 'info');
+      });
+
+      renderScheduler();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,2999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prospect Calling &amp; Response UI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #eef2f6;
+      color: #0f172a;
+    }
+
+    .script-line-display {
+      font-size: 1.22rem;
+      line-height: 1.65;
+      color: #0f172a;
+      font-weight: 500;
+    }
+
+    @media (max-width: 640px) {
+      .script-line-display {
+        font-size: 1.05rem;
+        line-height: 1.6;
+      }
+    }
+
+    .var-pill-filled {
+      display: inline;
+      background-color: #dce8f2;
+      color: #1e3a5f;
+      border-bottom: 2px solid #7fa3c2;
+      padding: 0.04rem 0.35rem;
+      border-radius: 0.35rem;
+      font-weight: 700;
+    }
+
+    .var-pill-missing {
+      display: inline;
+      background-color: #f3e4c3;
+      color: #6b4914;
+      border-bottom: 2px dashed #c79a4b;
+      padding: 0.04rem 0.35rem;
+      border-radius: 0.35rem;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Toast Banner Container (Never uses alert/confirm) -->
+  <div id="toast-stack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-2 sm:px-0"></div>
+
+  <!-- Top Navigation & Live PKT Clock Header -->
+  <header class="sticky top-0 z-30 bg-[#f8fafc]/95 backdrop-blur-md border-b border-[#cbd5e1] shadow-2xs">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- App Title & Sheet Source Badge -->
+        <div class="flex items-center gap-3">
+          <div class="h-10 w-10 rounded-xl bg-[#335c67] text-white flex items-center justify-center shadow-2xs shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
+                Prospect Calling &amp; Response UI
+              </h1>
+              <span id="header-source-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e2e8f0] text-slate-700 border border-[#cbd5e1]">
+                Primary Data Source (Sheet1 • 10 Records)
+              </span>
+            </div>
+            <p class="text-xs text-slate-600">
+              3-Tab Calling Workflow • PKT Day &amp; Time Schedule Filter • Muted 2A/2B Card • Class 1–5 Scripts
+            </p>
+          </div>
+        </div>
+
+        <!-- Live PKT Status Clock -->
+        <div class="flex flex-wrap items-center gap-2 bg-white border border-[#cbd5e1] rounded-xl px-3 py-1.5 text-xs shadow-2xs">
+          <span id="pkt-clock-dot" class="h-2.5 w-2.5 rounded-full bg-[#4a7c59]"></span>
+          <span class="font-bold text-slate-700">PKT (UTC+5):</span>
+          <span id="pkt-clock-readout" class="font-mono font-semibold text-slate-900">Loading...</span>
+          <span id="pkt-sim-tag" class="hidden px-1.5 py-0.5 rounded bg-[#f2e3c6] text-[#6b4914] font-bold">TEST TIME</span>
+        </div>
+      </div>
+
+      <!-- Three Main Tabs -->
+      <nav class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#e2e8f0]" aria-label="Main Tabs">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="tab-btn-1"
+            type="button"
+            onclick="switchTab(1)"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-[#335c67] text-white shadow-2xs"
+          >
+            1. All Filters
+          </button>
+          <button
+            id="tab-btn-2"
+            type="button"
+            onclick="switchTab(2)"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-[#e6ecf2] text-slate-700 hover:bg-[#d8e1eb]"
+          >
+            2. Prospect Card
+          </button>
+          <button
+            id="tab-btn-3"
+            type="button"
+            onclick="switchTab(3)"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-[#e6ecf2] text-slate-700 hover:bg-[#d8e1eb]"
+          >
+            3. Script with Associated Data
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs">
+          <span id="queue-summary-pill" class="px-3 py-1.5 rounded-xl font-bold bg-[#e3efe8] text-[#244736] border border-[#b7d1c3]">
+            Matching Queue: 10 / 10
+          </span>
+          <button
+            type="button"
+            onclick="switchTab(2)"
+            class="px-3 py-1.5 rounded-xl font-bold bg-[#3a5a40] hover:bg-[#2c4531] text-white transition cursor-pointer"
+          >
+            Go to Card →
+          </button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       TAB 1: ALL FILTERS & GOOGLE SHEET DATA LOADER
+       ===================================================================== -->
+  <main id="tab-panel-1" class="max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-5">
+
+    <!-- Google Sheet CSV Loader Card -->
+    <section class="rounded-2xl border border-[#b8c7d4] bg-[#e6eef5] p-4 sm:p-5 shadow-2xs space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
+            Google Sheet Data Source (Primary Data Source • Sheet1)
+          </h2>
+          <p class="text-xs text-slate-600 mt-0.5">
+            Pre-loaded with all 10 records (A001–A010) and 37 columns. Load live via a published Google Sheets CSV URL, upload a .csv file, or paste CSV/TSV/JSON rows.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-800 border border-[#b8c7d4] cursor-pointer transition">
+            Upload .CSV File
+            <input id="csv-file-input" type="file" accept=".csv,.tsv,.txt" onchange="handleCsvFileUpload(event)" class="hidden" />
+          </label>
+          <button
+            type="button"
+            onclick="togglePasteDrawer()"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-800 border border-[#b8c7d4] transition cursor-pointer"
+          >
+            Paste CSV / TSV / JSON
+          </button>
+          <button
+            type="button"
+            onclick="resetToDefaultSheet1()"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#dbe5ee] hover:bg-[#cbd9e6] text-slate-800 border border-[#b0c2d1] transition cursor-pointer"
+          >
+            Restore Default Sheet1 (10 Rows)
+          </button>
+        </div>
+      </div>
+
+      <!-- Published Google Sheets CSV URL + Refresh Button -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <input
+          id="gsheet-csv-url"
+          type="url"
+          value="https://docs.google.com/spreadsheets/d/e/2PACX-1vR1SH_rS7DEdrDpF06oUeREMBnNYwDXPnF41gJK10jvocg/pub?gid=0&single=true&output=csv"
+          placeholder="Paste published Google Sheets CSV URL (File -> Share -> Publish to web -> CSV)..."
+          class="flex-1 rounded-xl border border-[#aabccf] bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-800 focus:border-[#335c67] outline-none"
+        />
+        <button
+          id="btn-refresh-gsheet"
+          type="button"
+          onclick="fetchGoogleSheetCsv()"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#335c67] hover:bg-[#26464f] text-white transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+        >
+          <span>↻ Refresh from Google Sheet CSV</span>
+        </button>
+      </div>
+
+      <!-- Collapsible Paste Drawer -->
+      <div id="paste-drawer" class="hidden pt-3 border-t border-[#c6d5e2] space-y-2.5">
+        <label for="paste-data-textarea" class="block text-xs font-bold text-slate-700">
+          Paste CSV, Tab-Separated Sheet Rows, or JSON Array (First row = column headers for CSV/TSV)
+        </label>
+        <textarea
+          id="paste-data-textarea"
+          rows="4"
+          placeholder='Refrence #,Primary Contact Name ,Class,Time Zone,Website Traffic,Saturday Sunday,Opening Hours Full...'
+          class="w-full rounded-xl border border-[#aabccf] bg-white p-3 text-xs font-mono text-slate-800 focus:border-[#335c67] outline-none"
+        ></textarea>
+        <div class="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onclick="document.getElementById('paste-data-textarea').value = ''"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-600 hover:bg-slate-50 cursor-pointer"
+          >
+            Clear Box
+          </button>
+          <button
+            type="button"
+            onclick="applyPastedSheetData()"
+            class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#3a5a40] hover:bg-[#2c4531] text-white cursor-pointer"
+          >
+            Load Pasted Rows
+          </button>
+        </div>
+      </div>
+
+      <!-- Status / Feedback Strip -->
+      <div id="data-status-bar" class="hidden rounded-xl px-3.5 py-2 text-xs font-semibold border"></div>
+    </section>
+
+    <!-- 4 Filter Cards Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+      <!-- FILTER #1: TIME ZONE (ONLY EASTERN, CENTRAL, MOUNTAIN, PACIFIC) -->
+      <div class="rounded-2xl border border-[#c3ced9] bg-[#eef2f6] p-4 sm:p-5 shadow-2xs space-y-3.5">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[#d5dee7]">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#335c67]">Filter #1</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Time Zone (Eastern, Central, Mountain, Pacific)</h3>
+          </div>
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#cbd5e1] text-xs font-extrabold text-slate-800 cursor-pointer select-none">
+            <input id="mark-tz-filter" type="checkbox" checked onchange="applyAllFilters()" class="h-4 w-4 accent-[#335c67] rounded cursor-pointer" />
+            <span>Mark / Enable</span>
+          </label>
+        </div>
+
+        <p class="text-xs text-slate-600">
+          Matches sheet Time Zone codes (<span class="font-mono font-bold">E</span> = Eastern, <span class="font-mono font-bold">C</span> = Central, <span class="font-mono font-bold">M</span> = Mountain, <span class="font-mono font-bold">P</span> = Pacific). When unmarked, all four time zones pass.
+        </p>
+
+        <div id="tz-options-group" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <!-- Populated dynamically with ONLY Eastern, Central, Mountain, Pacific -->
+        </div>
+      </div>
+
+      <!-- FILTER #2: CLASS (CLASS 1 - CLASS 5) -->
+      <div class="rounded-2xl border border-[#c6d3c9] bg-[#edf3ee] p-4 sm:p-5 shadow-2xs space-y-3.5">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[#d3dfd6]">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#3a5a40]">Filter #2</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Class (Class 1 – Class 5)</h3>
+          </div>
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#c6d3c9] text-xs font-extrabold text-slate-800 cursor-pointer select-none">
+            <input id="mark-class-filter" type="checkbox" checked onchange="applyAllFilters()" class="h-4 w-4 accent-[#3a5a40] rounded cursor-pointer" />
+            <span>Mark / Enable</span>
+          </label>
+        </div>
+
+        <p class="text-xs text-slate-600">
+          Select one or more classes from the sheet. When unmarked, all classes (Class 1 through Class 5) pass.
+        </p>
+
+        <div id="class-options-group" class="flex flex-wrap gap-2">
+          <!-- Populated dynamically with Class 1 .. Class 5 -->
+        </div>
+      </div>
+
+      <!-- FILTER #3: WEBSITE TRAFFIC (< 8k vs > 8k) -->
+      <div class="rounded-2xl border border-[#d6cfc2] bg-[#f4f1ea] p-4 sm:p-5 shadow-2xs space-y-3.5">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e2dbd0]">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#7a5822]">Website Traffic Filter</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Less than 8k (&le; 8,000) or More than 8k (&gt; 8,000)</h3>
+          </div>
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#d6cfc2] text-xs font-extrabold text-slate-800 cursor-pointer select-none">
+            <input id="mark-traffic-filter" type="checkbox" checked onchange="applyAllFilters()" class="h-4 w-4 accent-[#7a5822] rounded cursor-pointer" />
+            <span>Mark / Enable</span>
+          </label>
+        </div>
+
+        <p class="text-xs text-slate-600">
+          Exact <span class="font-bold">8,000</span> (8k) is kept in <span class="font-bold">Less than 8k</span> (&le; 8,000); <span class="font-bold">More than 8k</span> is strictly &gt; 8,000. When unmarked, all traffic levels pass.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            id="traffic-btn-lt8k"
+            type="button"
+            onclick="toggleTrafficBucket('lt8k')"
+            class="px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer"
+          >
+            <div class="text-xs sm:text-sm font-extrabold">Less than 8k</div>
+            <div class="text-[11px] opacity-80">Traffic &le; 8,000 (includes 8,000)</div>
+          </button>
+          <button
+            id="traffic-btn-gt8k"
+            type="button"
+            onclick="toggleTrafficBucket('gt8k')"
+            class="px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer"
+          >
+            <div class="text-xs sm:text-sm font-extrabold">More than 8k</div>
+            <div class="text-[11px] opacity-80">Traffic strictly &gt; 8,000</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- FILTER #4: PKT DAY & TIME SCHEDULE MATCHING -->
+      <div class="rounded-2xl border border-[#c7cfd9] bg-[#eef1f5] p-4 sm:p-5 shadow-2xs space-y-3.5">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[#d7dee7]">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#3d5a73]">Schedule vs. PKT</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Day &amp; Time Open Check (Pakistan Time)</h3>
+          </div>
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-[#c7cfd9] text-xs font-extrabold text-slate-800 cursor-pointer select-none">
+            <input id="mark-schedule-filter" type="checkbox" onchange="applyAllFilters()" class="h-4 w-4 accent-[#3d5a73] rounded cursor-pointer" />
+            <span>Mark / Enable</span>
+          </label>
+        </div>
+
+        <p class="text-xs text-slate-600">
+          Converts PKT (UTC+5) to each lead's local time zone (Eastern / Central / Mountain / Pacific) and checks <span class="font-semibold">Saturday Sunday</span> and <span class="font-semibold">Opening Hours Full</span>.
+        </p>
+
+        <!-- Match Criteria Selector: Both Day & Time, Day Only, Time Only -->
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <button
+            id="sched-mode-both"
+            type="button"
+            onclick="setScheduleMatchMode('both')"
+            class="py-2 px-2.5 rounded-xl border font-extrabold transition cursor-pointer"
+          >
+            Day + Time
+          </button>
+          <button
+            id="sched-mode-day"
+            type="button"
+            onclick="setScheduleMatchMode('day')"
+            class="py-2 px-2.5 rounded-xl border font-extrabold transition cursor-pointer"
+          >
+            Day Only
+          </button>
+          <button
+            id="sched-mode-time"
+            type="button"
+            onclick="setScheduleMatchMode('time')"
+            class="py-2 px-2.5 rounded-xl border font-extrabold transition cursor-pointer"
+          >
+            Time Only
+          </button>
+        </div>
+
+        <!-- Optional Test / Override PKT Clock -->
+        <div class="rounded-xl bg-white/85 border border-[#d2dbe5] p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+              <input id="pkt-sim-toggle" type="checkbox" onchange="togglePktSimulation()" class="h-4 w-4 accent-[#3d5a73] rounded cursor-pointer" />
+              <span>Override / Test PKT Day &amp; Time</span>
+            </label>
+            <span class="text-[11px] text-slate-500">Default: Live PKT</span>
+          </div>
+
+          <div id="pkt-sim-controls" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <div>
+              <label for="pkt-sim-day" class="block text-[11px] font-bold text-slate-600 mb-1">PKT Day</label>
+              <select id="pkt-sim-day" onchange="updatePktSimulationValues()" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                <option value="Monday">Monday</option>
+                <option value="Tuesday">Tuesday</option>
+                <option value="Wednesday">Wednesday</option>
+                <option value="Thursday">Thursday</option>
+                <option value="Friday">Friday</option>
+                <option value="Saturday">Saturday</option>
+                <option value="Sunday" selected>Sunday</option>
+              </select>
+            </div>
+            <div>
+              <label for="pkt-sim-time" class="block text-[11px] font-bold text-slate-600 mb-1">PKT Time (24h)</label>
+              <input id="pkt-sim-time" type="time" value="21:39" onchange="updatePktSimulationValues()" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Action Bar + Filtered Queue Table -->
+    <section class="rounded-2xl border border-[#cbd5e1] bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">
+            Filtered Prospects Queue (<span id="filtered-count-label">10</span> matching)
+          </h3>
+          <p class="text-xs text-slate-600">
+            Click any row to jump directly to that prospect on Tab 2 ("2. Prospect Card").
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="resetAllFilterSelections()"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#f1f5f9] hover:bg-[#e2e8f0] text-slate-700 border border-[#cbd5e1] transition cursor-pointer"
+          >
+            Reset Filters
+          </button>
+          <button
+            type="button"
+            onclick="switchTab(2)"
+            class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#335c67] hover:bg-[#26464f] text-white transition cursor-pointer"
+          >
+            Start Calling in Tab 2 →
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-[#e2e8f0]">
+        <table class="min-w-full divide-y divide-[#e2e8f0] text-xs sm:text-sm">
+          <thead class="bg-[#f1f5f9] text-slate-700 font-bold text-xs uppercase tracking-wider">
+            <tr>
+              <th class="px-3.5 py-2.5 text-left">Ref #</th>
+              <th class="px-3.5 py-2.5 text-left">Business Name</th>
+              <th class="px-3.5 py-2.5 text-left">Class</th>
+              <th class="px-3.5 py-2.5 text-left">Time Zone</th>
+              <th class="px-3.5 py-2.5 text-left">City</th>
+              <th class="px-3.5 py-2.5 text-left">Web Traffic</th>
+              <th class="px-3.5 py-2.5 text-left">PKT Day / Time Check</th>
+            </tr>
+          </thead>
+          <tbody id="filtered-queue-tbody" class="divide-y divide-[#e2e8f0] bg-white">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       TAB 2: PROSPECT CARD (2A.jpeg & 2B.jpeg MUTED MULTI-FRAME LAYOUT)
+       ===================================================================== -->
+  <main id="tab-panel-2" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-5">
+
+    <!-- Top Navigation Bar: Ref#, Previous, Next (per 2A.jpeg) -->
+    <section class="rounded-2xl border border-[#c3ced9] bg-[#e9eef4] p-3.5 sm:p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btn-prev-record"
+          type="button"
+          onclick="navigateProspect(-1)"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white hover:bg-slate-50 text-slate-800 border border-[#b8c6d4] shadow-2xs transition cursor-pointer"
+        >
+          ← Previous
+        </button>
+        <button
+          id="btn-next-record"
+          type="button"
+          onclick="navigateProspect(1)"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#335c67] hover:bg-[#26464f] text-white shadow-2xs transition cursor-pointer"
+        >
+          Next →
+        </button>
+        <span id="card-queue-counter" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/90 text-slate-700 border border-[#cbd5e1]">
+          Record 1 of 10
+        </span>
+      </div>
+
+      <!-- Direct Ref# Lookup & Go -->
+      <form onsubmit="handleRefLookupSubmit(event)" class="flex flex-wrap items-center gap-2">
+        <label for="ref-lookup-input" class="text-xs font-extrabold text-slate-800">Ref#:</label>
+        <input
+          id="ref-lookup-input"
+          type="text"
+          placeholder="e.g. A001"
+          class="w-28 sm:w-32 rounded-xl border border-[#aabccf] bg-white px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-900 uppercase focus:border-[#335c67] outline-none"
+        />
+        <button
+          type="submit"
+          class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[#3a5a40] hover:bg-[#2c4531] text-white transition cursor-pointer"
+        >
+          Go
+        </button>
+        <button
+          type="button"
+          onclick="openCurrentInTab3()"
+          class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[#6d597a] hover:bg-[#584663] text-white transition cursor-pointer"
+        >
+          Open Script (Tab 3) →
+        </button>
+      </form>
+    </section>
+
+    <!-- Out-of-Filter Ref# Prompt Banner -->
+    <div id="out-of-filter-banner" class="hidden rounded-2xl border border-[#d6b372] bg-[#f7ebd2] p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#5c3d0c]">
+      <div>
+        <span class="font-extrabold">Ref# Outside Current Tab 1 Filters:</span>
+        <span id="out-of-filter-message"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="btn-view-outside-ref"
+          type="button"
+          class="px-3.5 py-1.5 rounded-xl font-extrabold bg-[#8a5a1e] hover:bg-[#6e4615] text-white transition cursor-pointer"
+        >
+          Inspect This Ref# Anyway
+        </button>
+        <button
+          type="button"
+          onclick="dismissOutsideRefBanner()"
+          class="px-3 py-1.5 rounded-xl font-bold bg-white/80 hover:bg-white text-slate-700 border border-[#d6b372] cursor-pointer"
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty Queue State -->
+    <div id="empty-card-state" class="hidden rounded-2xl border border-[#cbd5e1] bg-white p-8 text-center space-y-3">
+      <h3 class="text-base font-extrabold text-slate-900">No Prospects Match Current Filters</h3>
+      <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+        Adjust your marked filters on Tab 1 ("1. All Filters") or jump directly to a specific Ref# above.
+      </p>
+      <button
+        type="button"
+        onclick="switchTab(1)"
+        class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-[#335c67] hover:bg-[#26464f] text-white cursor-pointer"
+      >
+        ← Back to All Filters
+      </button>
+    </div>
+
+    <!-- MAIN PROSPECT CARD GRID: Left/Main 2A+2B Frames + Separate Right-Side Class & Branch Count Boxes -->
+    <div id="prospect-card-workspace" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- MAIN LEFT/CENTER COLUMN (9 cols): 2A.jpeg & 2B.jpeg Frames -->
+      <div class="xl:col-span-9 space-y-4">
+
+        <!-- FRAME 1 (2A.jpeg): Decision Maker Name, Designation, Business Name, Founder -->
+        <section class="rounded-2xl border border-[#bcc8d4] bg-[#e5edf5] p-4 sm:p-5 shadow-2xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-[#2d4963]">
+              2A Layout • Decision Maker &amp; Organization
+            </span>
+            <span id="card-ref-badge" class="px-3 py-0.5 rounded-full text-xs font-extrabold bg-white text-slate-800 border border-[#bcc8d4]">
+              Ref#: A001
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="rounded-xl border border-[#a9b9c9] bg-[#f4f8fb] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#3a5975]">Decision Maker Name</div>
+              <div id="card-dm-name" class="mt-1 text-sm sm:text-base font-extrabold text-slate-900">—</div>
+            </div>
+
+            <div class="rounded-xl border border-[#a9b9c9] bg-[#f4f8fb] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#3a5975]">Designation</div>
+              <div id="card-designation" class="mt-1 text-sm sm:text-base font-bold text-slate-800">—</div>
+            </div>
+
+            <div class="rounded-xl border border-[#a9b9c9] bg-[#f4f8fb] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#3a5975]">Business Name</div>
+              <div id="card-business-name" class="mt-1 text-sm sm:text-base font-extrabold text-slate-900">—</div>
+            </div>
+
+            <div class="rounded-xl border border-[#a9b9c9] bg-[#f4f8fb] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#3a5975]">Founder</div>
+              <div id="card-founder" class="mt-1 text-sm sm:text-base font-bold text-slate-800">—</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FRAME 2 (2B.jpeg Row A): City Section (City + Ask/Enter Neighborhood) | Best in Area | Best web Traffic -->
+        <section class="rounded-2xl border border-[#b9cbc3] bg-[#e7f0ec] p-4 sm:p-5 shadow-2xs">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <!-- City & Ask Neighborhood Box -->
+            <div class="rounded-xl border border-[#a3bdb2] bg-[#f5faf7] p-3.5 space-y-2.5">
+              <div>
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#2d4d40]">City Name</div>
+                <div id="card-city" class="mt-0.5 text-sm sm:text-base font-extrabold text-slate-900">—</div>
+                <div id="card-tz-label" class="text-[11px] font-semibold text-[#3b5e4f] mt-0.5">—</div>
+              </div>
+
+              <div class="pt-2 border-t border-[#cde0d7]">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="card-neighborhood-input" class="text-[11px] font-extrabold uppercase tracking-wider text-[#2d4d40]">
+                    Ask / Neighborhood
+                  </label>
+                  <span id="card-neighborhood-tag" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#e2efe9] text-[#264739]">
+                    Sheet
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5">
+                  Ask about neighborhood in <span id="card-city-prompt-name" class="font-semibold text-slate-800">this city</span>:
+                </p>
+                <input
+                  id="card-neighborhood-input"
+                  type="text"
+                  oninput="handleNeighborhoodInput(event)"
+                  placeholder="Ask & enter neighborhood..."
+                  class="mt-1.5 w-full rounded-lg border border-[#99b8aa] bg-white px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-900 focus:border-[#2d4d40] outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-[#a3bdb2] bg-[#f5faf7] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#2d4d40]">Best in Area</div>
+              <div id="card-best-area" class="mt-1 text-sm font-semibold text-slate-800">—</div>
+            </div>
+
+            <div class="rounded-xl border border-[#a3bdb2] bg-[#f5faf7] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#2d4d40]">Best web Traffic</div>
+              <div id="card-best-traffic" class="mt-1 text-sm font-semibold text-slate-800">—</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FRAME 3 (2B.jpeg Row B): Website | GMB Link -->
+        <section class="rounded-2xl border border-[#d6c9b8] bg-[#f3ede4] p-4 sm:p-5 shadow-2xs">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div class="rounded-xl border border-[#c6b59f] bg-[#fbf8f4] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#634c31]">Website</div>
+              <div id="card-website" class="mt-1 text-xs sm:text-sm font-semibold text-slate-800 break-all">—</div>
+            </div>
+
+            <div class="rounded-xl border border-[#c6b59f] bg-[#fbf8f4] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#634c31]">GMB Link</div>
+              <div id="card-gmb-link" class="mt-1 text-xs sm:text-sm font-semibold text-slate-800 break-all">—</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FRAME 4 (2B.jpeg Row C): Website Traffic | GMB Reviews | Bounce Rate -->
+        <section class="rounded-2xl border border-[#c8c4dc] bg-[#eceaf5] p-4 sm:p-5 shadow-2xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div class="rounded-xl border border-[#b4afd0] bg-[#f7f6fc] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#464169]">Website Traffic</div>
+              <div id="card-web-traffic" class="mt-1 text-sm sm:text-base font-extrabold text-slate-900">—</div>
+            </div>
+
+            <div class="rounded-xl border border-[#b4afd0] bg-[#f7f6fc] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#464169]">GMB Reviews</div>
+              <div id="card-gmb-reviews" class="mt-1 text-sm sm:text-base font-extrabold text-slate-900">—</div>
+            </div>
+
+            <div class="rounded-xl border border-[#b4afd0] bg-[#f7f6fc] p-3.5">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#464169]">Bounce Rate</div>
+              <div id="card-bounce-rate" class="mt-1 text-sm sm:text-base font-extrabold text-slate-900">—</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FRAME 5 (2B.jpeg Row D): Separated Offer's (Offer 1, 2...) & Separated Treatement (Treatment 1, 2...) -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Offer's Frame -->
+          <div class="rounded-2xl border border-[#d7c2c8] bg-[#f4eaed] p-4 sm:p-5 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#663b47]">Offer's</h3>
+              <span id="card-offer-badge" class="text-[11px] font-semibold text-[#663b47] bg-white/80 px-2 py-0.5 rounded-md border border-[#d7c2c8]">
+                —
+              </span>
+            </div>
+            <div id="card-offers-list" class="space-y-2">
+              <!-- Offer 1, Offer 2, ... boxes -->
+            </div>
+          </div>
+
+          <!-- Treatement Frame -->
+          <div class="rounded-2xl border border-[#bdd0cf] bg-[#e6f0ef] p-4 sm:p-5 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#2b5250]">Treatement</h3>
+              <span id="card-treatment-count" class="text-[11px] font-semibold text-[#2b5250] bg-white/80 px-2 py-0.5 rounded-md border border-[#bdd0cf]">
+                0 items
+              </span>
+            </div>
+            <div id="card-treatments-list" class="space-y-2">
+              <!-- Treatment 1, Treatment 2, ... boxes -->
+            </div>
+          </div>
+        </section>
+
+        <!-- FRAME 6: Combined CRM / EMR / Booking Platform -->
+        <section class="rounded-2xl border border-[#c4d0cc] bg-[#e9efed] p-4 sm:p-5 shadow-2xs">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#334d45]">CRM / EMR / Booking Platform</div>
+          <div id="card-combined-crm" class="mt-1 text-sm font-bold text-slate-900">—</div>
+        </section>
+      </div>
+
+      <!-- RIGHT SIDE COLUMN (3 cols): Separate Boxes for Class and Branch Count -->
+      <aside class="xl:col-span-3 space-y-4">
+        <div class="rounded-2xl border border-[#b9c9d6] bg-[#e3ecf3] p-4 sm:p-5 shadow-2xs">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#2a4961]">Class</div>
+          <div id="card-right-class" class="mt-1.5 text-xl font-extrabold text-slate-900">—</div>
+          <div id="card-right-class-desc" class="mt-1 text-xs text-slate-600">—</div>
+        </div>
+
+        <div class="rounded-2xl border border-[#c7d3c2] bg-[#ebf2e8] p-4 sm:p-5 shadow-2xs">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#395432]">Branch Count</div>
+          <div id="card-right-branches" class="mt-1.5 text-xl font-extrabold text-slate-900">—</div>
+          <div id="card-schedule-status" class="mt-1.5 text-xs font-semibold text-slate-700">—</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       TAB 3: SCRIPT WITH ASSOCIATED DATA (CLASS 1–5 UNIFIED)
+       ===================================================================== -->
+  <main id="tab-panel-3" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-5">
+
+    <!-- Class 1–5 Selector & Live Call / Voicemail Toggle -->
+    <section class="rounded-2xl border border-[#c5ced8] bg-[#eef2f6] p-4 sm:p-5 shadow-2xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
+            Class 1 – Class 5 Calling &amp; Voicemail Script
+          </h2>
+          <p class="text-xs text-slate-600">
+            Class 1–5 maps directly across prospect classes and script cases. Variables auto-fill from the active prospect and can be edited/overridden live.
+          </p>
+        </div>
+
+        <!-- Live Call vs Voicemail Toggle -->
+        <div class="inline-flex rounded-xl bg-white p-1 border border-[#cbd5e1] shadow-2xs">
+          <button
+            id="btn-mode-live"
+            type="button"
+            onclick="setScriptMode('live')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer bg-[#3a5a40] text-white"
+          >
+            Live Call Script
+          </button>
+          <button
+            id="btn-mode-voicemail"
+            type="button"
+            onclick="setScriptMode('voicemail')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer text-slate-700 hover:bg-slate-100"
+          >
+            Voicemail Script
+          </button>
+        </div>
+      </div>
+
+      <!-- Class 1 .. Class 5 Pills -->
+      <div id="class-script-pills" class="flex flex-wrap items-center gap-2">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Two-Column Layout: Left Script Cards + Right Associated Prospect Data & Live Overrides -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left (7 cols): Editable & Highlighted Script Steps -->
+      <div id="script-cards-list" class="lg:col-span-7 space-y-4">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Right (5 cols): Associated Prospect Data + Auto-Filled / Overridable Variables -->
+      <aside class="lg:col-span-5 space-y-4">
+
+        <!-- Associated Data Box -->
+        <div class="rounded-2xl border border-[#d6c9b8] bg-[#f4eee5] p-4 sm:p-5 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#5e462a]">
+              Associated Prospect Data
+            </h3>
+            <button
+              type="button"
+              onclick="reapplyActiveProspectVars()"
+              class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-slate-50 text-slate-800 border border-[#c7b7a3] transition cursor-pointer"
+            >
+              ↺ Re-fill from Prospect
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5">
+              <span class="text-slate-500 block">Business Name</span>
+              <span id="assoc-business" class="font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5">
+              <span class="text-slate-500 block">Class &amp; Ref#</span>
+              <span id="assoc-class-ref" class="font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5">
+              <span class="text-slate-500 block">Decision Maker / Founder</span>
+              <span id="assoc-dm-founder" class="font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5">
+              <span class="text-slate-500 block">Primary Phone</span>
+              <span id="assoc-phone" class="font-mono font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5 sm:col-span-2">
+              <span class="text-slate-500 block">City, Neighborhood &amp; Time Zone</span>
+              <span id="assoc-city-hood-tz" class="font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5">
+              <span class="text-slate-500 block">Primary Treatments</span>
+              <ul id="assoc-treatments-bullets" class="list-disc list-inside font-semibold text-slate-800 mt-1 space-y-0.5"></ul>
+            </div>
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5">
+              <span class="text-slate-500 block">Offer Details</span>
+              <ul id="assoc-offers-bullets" class="list-disc list-inside font-semibold text-slate-800 mt-1 space-y-0.5"></ul>
+            </div>
+            <div class="rounded-xl bg-white/90 border border-[#dfd3c3] p-2.5 sm:col-span-2">
+              <span class="text-slate-500 block">Notes for SDR &amp; Best Solution</span>
+              <span id="assoc-sdr-notes" class="font-medium text-slate-800 block mt-0.5">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Script Variables & Manual Override Box -->
+        <div class="rounded-2xl border border-[#bcc8d4] bg-[#e8eff5] p-4 sm:p-5 shadow-2xs space-y-3">
+          <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#2d4963]">
+            Script Variables (Auto-Filled &amp; Editable)
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label for="sv-dm_name" class="block font-bold text-slate-700 mb-1">Decision Maker / Founder</label>
+              <input id="sv-dm_name" data-sv="dm_name" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-clinic_name" class="block font-bold text-slate-700 mb-1">Business / Clinic Name</label>
+              <input id="sv-clinic_name" data-sv="clinic_name" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-offer_name" class="block font-bold text-slate-700 mb-1">Offer Name</label>
+              <input id="sv-offer_name" data-sv="offer_name" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-treatment_name" class="block font-bold text-slate-700 mb-1">Treatment Name</label>
+              <input id="sv-treatment_name" data-sv="treatment_name" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-location" class="block font-bold text-slate-700 mb-1">Location (City / Neighborhood)</label>
+              <input id="sv-location" data-sv="location" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-front_desk" class="block font-bold text-slate-700 mb-1">Front Desk Name</label>
+              <input id="sv-front_desk" data-sv="front_desk" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-callback_time" class="block font-bold text-slate-700 mb-1">Callback Time</label>
+              <input id="sv-callback_time" data-sv="callback_time" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-slot_2" class="block font-bold text-slate-700 mb-1">Secondary Slot</label>
+              <input id="sv-slot_2" data-sv="slot_2" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-sdr_name" class="block font-bold text-slate-700 mb-1">SDR Name</label>
+              <input id="sv-sdr_name" data-sv="sdr_name" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+            <div>
+              <label for="sv-channels" class="block font-bold text-slate-700 mb-1">Channels</label>
+              <input id="sv-channels" data-sv="channels" type="text" oninput="onScriptVarChange(event)" class="sv-field w-full rounded-xl border border-[#aabccf] bg-white px-3 py-2 font-semibold text-slate-900 outline-none" />
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. ALL 37 COLUMNS & 10 RECORDS FROM PRIMARY DATA SOURCE (SHEET1)
+    // =========================================================================
+    const SHEET1_HEADERS = [
+      "Refrence #",
+      "Opportunity Name",
+      "Primary Contact Name ",
+      "Primary Phone",
+      "Class",
+      "Website Link",
+      "Website Traffic",
+      "GMB Reviews",
+      "GMB Link (Main Office)",
+      "Primary Treatment",
+      "Flagship Devices",
+      "CRM / EMR / Booking Platform",
+      "City",
+      "Time Zone",
+      "Founder / Owner Name",
+      "Founder / Owner Title",
+      "Decision Maker Name",
+      "Decision Maker Role",
+      "DM / Owner Direct Email",
+      "DM / Owner LinkedIn URL",
+      "Primary Email",
+      "Pipeline",
+      "Stage",
+      "Saturday Sunday",
+      "Opening Hours Full",
+      "Neighbourhood",
+      "Offer Available",
+      "Offer Details",
+      "Branch Count",
+      "Meta Ads Library Link",
+      "Google Ads Link",
+      "Ads Performance Notes",
+      "Bounce Rate",
+      "Best Solution to Present",
+      "Notes for SDR",
+      "Top Performerer in neighbourhood/Town",
+      "Top Performerer Traffic"
+    ];
+
+    const DEFAULT_SHEET1_ROWS = [
+      {
+        "Refrence #": "A001",
+        "Opportunity Name": "A001|Dermacare of Hampton Roads",
+        "Primary Contact Name ": "Dermacare of Hampton Roads",
+        "Primary Phone": "+17575477546",
+        "Class": "Class 1",
+        "Website Link": "https://www.dermacarehr.com",
+        "Website Traffic": "6,700",
+        "GMB Reviews": "4.7 (211)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=Dermacare+of+Hampton+Roads",
+        "Primary Treatment": "Botox, Dermal Fillers, Kybella, Laser Hair Removal, Chemical Peels, Microneedling",
+        "Flagship Devices": "Candela GentleMax Pro, Cutera Excel V, SkinPen",
+        "CRM / EMR / Booking Platform": "Nextech / Online Request Form",
+        "City": "Chesapeake",
+        "Time Zone": "E",
+        "Founder / Owner Name": "Dr. James Smith, MD",
+        "Founder / Owner Title": "Founder & Medical Director",
+        "Decision Maker Name": "Laura Bennett",
+        "Decision Maker Role": "Practice Manager",
+        "DM / Owner Direct Email": "lbennett@dermacarehr.com",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=Dermacare%20of%20Hampton%20Roads",
+        "Primary Email": "info@dermacarehr.com",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Closed",
+        "Opening Hours Full": "Mon: 10AM - 6PM; Tue: 9AM - 8PM; Wed-Thu: 9AM - 6PM; Fri: 8AM - 4PM; Sat-Sun: Closed",
+        "Neighbourhood": "Great Bridge",
+        "Offer Available": "Yes",
+        "Offer Details": "VIP Membership Program, Seasonal Botox & Peel Packages",
+        "Branch Count": "2",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=Dermacare%20of%20Hampton%20Roads",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=dermacarehr.com",
+        "Ads Performance Notes": "Steady organic search traffic with 63.80% bounce rate on service pages.",
+        "Bounce Rate": "63.80%",
+        "Best Solution to Present": "Automated SMS/Web Lead Capture + VIP Membership Retention Flow",
+        "Notes for SDR": "Ask for Practice Manager Laura Bennett; highlight reducing slow callback delays.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A002",
+        "Opportunity Name": "A002|Aurora Medical Spa",
+        "Primary Contact Name ": "Aurora Medical Spa",
+        "Primary Phone": "+15125550142",
+        "Class": "Class 1",
+        "Website Link": "https://www.auroramedspaatx.example",
+        "Website Traffic": "6,100",
+        "GMB Reviews": "4.9 (418)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=Aurora+Medical+Spa+Austin",
+        "Primary Treatment": "HydraFacial, Morpheus8, Neurotoxins, Lip Filler, IV Hydration",
+        "Flagship Devices": "InMode Morpheus8, HydraFacial Syndeo",
+        "CRM / EMR / Booking Platform": "Boulevard / Online Booking Widget",
+        "City": "Austin",
+        "Time Zone": "C",
+        "Founder / Owner Name": "Hannah Alvarez",
+        "Founder / Owner Title": "Founder & Owner",
+        "Decision Maker Name": "Hannah Alvarez",
+        "Decision Maker Role": "Founder & Owner",
+        "DM / Owner Direct Email": "hannah@auroramedspaatx.example",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=Aurora%20Medical%20Spa%20Austin",
+        "Primary Email": "hello@auroramedspaatx.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Sat Only",
+        "Opening Hours Full": "Mon-Thu: 8:30AM - 7PM; Fri: 8:30AM - 5PM; Sat: 9AM - 2PM; Sun: Closed",
+        "Neighbourhood": "South Congress",
+        "Offer Available": "Yes",
+        "Offer Details": "Glow Club Monthly Membership, First-Time Morpheus8 Bundle",
+        "Branch Count": "1",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=Aurora%20Medical%20Spa",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=auroramedspaatx.example",
+        "Ads Performance Notes": "Strong local reviews; 38.77% bounce rate with high mobile booking intent.",
+        "Bounce Rate": "38.77%",
+        "Best Solution to Present": "Instant Missed-Call Text Back + Glow Club Upgrade Sequence",
+        "Notes for SDR": "Founder Hannah Alvarez is active on-site; open Saturdays 9AM-2PM Central.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A003",
+        "Opportunity Name": "A003|Ann Arbor Plastic Surgery / Balance Medical Spa",
+        "Primary Contact Name ": "",
+        "Primary Phone": "+17345550188",
+        "Class": "Class 2",
+        "Website Link": "https://www.balancemedspa.example",
+        "Website Traffic": "5,700",
+        "GMB Reviews": "4.8 (175)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=Balance+Medical+Spa+Ann+Arbor",
+        "Primary Treatment": "CoolSculpting, BBL Hero, Botox, Laser Resurfacing",
+        "Flagship Devices": "Sciton BBL HERO, CoolSculpting Elite",
+        "CRM / EMR / Booking Platform": "PatientNow / Consultation Form",
+        "City": "Ann Arbor",
+        "Time Zone": "E",
+        "Founder / Owner Name": "Dr. Robert Miller, MD",
+        "Founder / Owner Title": "Medical Director",
+        "Decision Maker Name": "Claire Donovan",
+        "Decision Maker Role": "Clinic Director",
+        "DM / Owner Direct Email": "cdonovan@balancemedspa.example",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=Balance%20Medical%20Spa%20Ann%20Arbor",
+        "Primary Email": "care@balancemedspa.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Closed",
+        "Opening Hours Full": "Mon-Fri: 9AM - 5PM; Sat-Sun: Closed",
+        "Neighbourhood": "Westgate",
+        "Offer Available": "Yes",
+        "Offer Details": "Complimentary CoolSculpting Assessment, BBL Series Credit",
+        "Branch Count": "2",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=Balance%20Medical%20Spa",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=balancemedspa.example",
+        "Ads Performance Notes": "45.22% bounce rate; high-ticket surgical + medspa cross-sell potential.",
+        "Bounce Rate": "45.22%",
+        "Best Solution to Present": "Consultation Speed-to-Lead + Automated Follow-Up Reminders",
+        "Notes for SDR": "Primary Contact Name blank in sheet; use Opportunity Name as Business Name.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A004",
+        "Opportunity Name": "A004|The Skin Science Collective",
+        "Primary Contact Name ": "The Skin Science Collective",
+        "Primary Phone": "+12125550191",
+        "Class": "Class 2",
+        "Website Link": "https://www.skinsciencecollective.example",
+        "Website Traffic": "4,400",
+        "GMB Reviews": "4.9 (290)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=The+Skin+Science+Collective",
+        "Primary Treatment": "PRX-T33, Microneedling RF, Sculptra, Custom Facials",
+        "Flagship Devices": "Sylfirm X, PRX Derm Perfexion",
+        "CRM / EMR / Booking Platform": "Vagaro / Online Scheduler",
+        "City": "New York",
+        "Time Zone": "E",
+        "Founder / Owner Name": "Maya Patel",
+        "Founder / Owner Title": "Founder & CEO",
+        "Decision Maker Name": "Maya Patel",
+        "Decision Maker Role": "Founder & CEO",
+        "DM / Owner Direct Email": "maya@skinsciencecollective.example",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=Skin%20Science%20Collective",
+        "Primary Email": "info@skinsciencecollective.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Closed",
+        "Opening Hours Full": "Mon-Fri: 9AM - 6PM; Sat-Sun: Closed",
+        "Neighbourhood": "SoHo",
+        "Offer Available": "No",
+        "Offer Details": "No Public Membership Listed",
+        "Branch Count": "1",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=Skin%20Science%20Collective",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=skinsciencecollective.example",
+        "Ads Performance Notes": "48.08% bounce rate; strong editorial aesthetic and repeat facial clients.",
+        "Bounce Rate": "48.08%",
+        "Best Solution to Present": "Treatment Series Reactivation + SMS Booking Concierge",
+        "Notes for SDR": "No active public offer; focus on treatment outreach for PRX-T33 / Sculptra.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A005",
+        "Opportunity Name": "A005|ProHealth Solutions",
+        "Primary Contact Name ": "ProHealth Solutions",
+        "Primary Phone": "+13055550134",
+        "Class": "Class 5",
+        "Website Link": "https://www.prohealthsolutions.example",
+        "Website Traffic": "3,300",
+        "GMB Reviews": "4.6 (112)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=ProHealth+Solutions",
+        "Primary Treatment": "Hormone Optimization, IV Therapy, Medical Weight Loss, PRP",
+        "Flagship Devices": "Body Composition Analyzer, PRP Centrifuge",
+        "CRM / EMR / Booking Platform": "Jane App / Direct Intake",
+        "City": "Miami",
+        "Time Zone": "E",
+        "Founder / Owner Name": "Dr. David Morales",
+        "Founder / Owner Title": "Founder & Medical Lead",
+        "Decision Maker Name": "Rachel Gomez",
+        "Decision Maker Role": "Operations Lead",
+        "DM / Owner Direct Email": "rgomez@prohealthsolutions.example",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=ProHealth%20Solutions",
+        "Primary Email": "frontdesk@prohealthsolutions.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Closed",
+        "Opening Hours Full": "Mon-Fri: 8:30AM - 5:30PM; Sat-Sun: Closed",
+        "Neighbourhood": "Coral Gables",
+        "Offer Available": "Yes",
+        "Offer Details": "Monthly Wellness Pass, New Patient Lab + Consult Bundle",
+        "Branch Count": "9",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=ProHealth%20Solutions",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=prohealthsolutions.example",
+        "Ads Performance Notes": "36.28% bounce rate; multi-location (9 branches) wellness footprint.",
+        "Bounce Rate": "36.28%",
+        "Best Solution to Present": "Multi-Location Lead Routing + Recurring Membership Retention",
+        "Notes for SDR": "9 branches in sheet; confirm multi-branch outreach coordinator.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A006",
+        "Opportunity Name": "A006|The Cosmetic & Skin Surgery Center",
+        "Primary Contact Name ": "",
+        "Primary Phone": "+14045550167",
+        "Class": "Class 3",
+        "Website Link": "https://www.cosmeticskinsurgery.example",
+        "Website Traffic": "3,300",
+        "GMB Reviews": "4.8 (245)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=The+Cosmetic+and+Skin+Surgery+Center",
+        "Primary Treatment": "Mohs Surgery, Laser Skin Resurfacing, Botox, Fillers",
+        "Flagship Devices": "UltraPulse CO2, Cynosure Lutronic",
+        "CRM / EMR / Booking Platform": "EMA / Web Consultation Form",
+        "City": "Atlanta",
+        "Time Zone": "E",
+        "Founder / Owner Name": "Dr. Susan Cho, MD",
+        "Founder / Owner Title": "Founder & Lead Surgeon",
+        "Decision Maker Name": "Daniel Brooks",
+        "Decision Maker Role": "Patient Care Director",
+        "DM / Owner Direct Email": "dbrooks@cosmeticskinsurgery.example",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=Cosmetic%20Skin%20Surgery%20Center",
+        "Primary Email": "info@cosmeticskinsurgery.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Closed",
+        "Opening Hours Full": "Mon-Thu: 8AM - 5PM; Fri: 8AM - 2PM; Sat-Sun: Closed",
+        "Neighbourhood": "Buckhead",
+        "Offer Available": "No",
+        "Offer Details": "Standard Clinical Consultations",
+        "Branch Count": "1",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=Cosmetic%20Skin%20Surgery%20Center",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=cosmeticskinsurgery.example",
+        "Ads Performance Notes": "38.96% bounce rate; strong clinical authority in Buckhead.",
+        "Bounce Rate": "38.96%",
+        "Best Solution to Present": "Pre-Consult Qualification + Automated No-Show Reduction",
+        "Notes for SDR": "Primary Contact Name blank; use Business Name from Opportunity Name.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A007",
+        "Opportunity Name": "A007|KLS Aesthetics",
+        "Primary Contact Name ": "KLS Aesthetics",
+        "Primary Phone": "+13105550129",
+        "Class": "Class 2",
+        "Website Link": "https://www.klsaesthetics.example",
+        "Website Traffic": "2,500",
+        "GMB Reviews": "4.9 (194)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=KLS+Aesthetics",
+        "Primary Treatment": "Sculptra, Microneedling, Chemical Peels, Brow & Lash Care",
+        "Flagship Devices": "DP4 Microneedling, LED Phototherapy",
+        "CRM / EMR / Booking Platform": "Aesthetic Record / Online Booking",
+        "City": "Los Angeles",
+        "Time Zone": "P",
+        "Founder / Owner Name": "Kayla Lindholm",
+        "Founder / Owner Title": "Founder & Master Esthetician",
+        "Decision Maker Name": "",
+        "Decision Maker Role": "Owner / Manager",
+        "DM / Owner Direct Email": "",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=KLS%20Aesthetics",
+        "Primary Email": "hello@klsaesthetics.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Sat Only",
+        "Opening Hours Full": "Tue-Fri: 9:30AM - 6PM; Sat: 10AM - 3PM; Sun-Mon: Closed",
+        "Neighbourhood": "Brentwood",
+        "Offer Available": "Yes",
+        "Offer Details": "New Client Glow Package, Seasonal Peel Bundle",
+        "Branch Count": "1",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=KLS%20Aesthetics",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=klsaesthetics.example",
+        "Ads Performance Notes": "34.30% bounce rate; open Saturday 10AM-3PM Pacific.",
+        "Bounce Rate": "34.30%",
+        "Best Solution to Present": "Instant Booking Link via SMS + Package Upsell Flow",
+        "Notes for SDR": "Decision Maker Name blank in sheet; Founder Kayla Lindholm available.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A008",
+        "Opportunity Name": "A008|Roberts Cosmetic Surgery",
+        "Primary Contact Name ": "Roberts Cosmetic Surgery",
+        "Primary Phone": "+18165550173",
+        "Class": "Class 2",
+        "Website Link": "https://www.robertscosmeticsurgery.example",
+        "Website Traffic": "1,600",
+        "GMB Reviews": "4.7 (88)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=Roberts+Cosmetic+Surgery",
+        "Primary Treatment": "Rhinoplasty, Breast Augmentation, Botox, Laser Treatments",
+        "Flagship Devices": "Alma Hybrid, Vectra 3D Imaging",
+        "CRM / EMR / Booking Platform": "Symplast / Callback Request",
+        "City": "Kansas City",
+        "Time Zone": "C",
+        "Founder / Owner Name": "Dr. Mark Roberts, MD",
+        "Founder / Owner Title": "Founder & Surgeon",
+        "Decision Maker Name": "",
+        "Decision Maker Role": "Practice Administrator",
+        "DM / Owner Direct Email": "",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=Roberts%20Cosmetic%20Surgery",
+        "Primary Email": "",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Closed",
+        "Opening Hours Full": "Mon-Fri: 8:30AM - 5PM; Sat-Sun: Closed",
+        "Neighbourhood": "Country Club Plaza",
+        "Offer Available": "No",
+        "Offer Details": "Consultation-Based Pricing",
+        "Branch Count": "1",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=Roberts%20Cosmetic%20Surgery",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=robertscosmeticsurgery.example",
+        "Ads Performance Notes": "32.38% bounce rate; Primary Email blank in sheet.",
+        "Bounce Rate": "32.38%",
+        "Best Solution to Present": "24/7 Inquiry Response + Surgical Consult Nurture",
+        "Notes for SDR": "Use Founder Dr. Mark Roberts or ask front desk for Practice Administrator.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A009",
+        "Opportunity Name": "A009|S&N Aesthetics | Med Spa",
+        "Primary Contact Name ": "S&N Aesthetics | Med Spa",
+        "Primary Phone": "+13055550159",
+        "Class": "Class 2",
+        "Website Link": "https://www.snaesthetics.example",
+        "Website Traffic": "1,300",
+        "GMB Reviews": "4.8 (134)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=S+and+N+Aesthetics+Med+Spa",
+        "Primary Treatment": "Laser Hair Removal, Lip Augmentation, PRP Facials, IV Drip",
+        "Flagship Devices": "Candela GentleLase, SkinPen Precision",
+        "CRM / EMR / Booking Platform": "Fresha / Online Booking",
+        "City": "Coral Gables",
+        "Time Zone": "E",
+        "Founder / Owner Name": "Sophia Navarro",
+        "Founder / Owner Title": "Co-Founder & Director",
+        "Decision Maker Name": "",
+        "Decision Maker Role": "Director",
+        "DM / Owner Direct Email": "",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=S%26N%20Aesthetics%20Med%20Spa",
+        "Primary Email": "info@snaesthetics.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Sat Only",
+        "Opening Hours Full": "Mon-Fri: 9AM - 6PM; Sat: 10AM - 3PM; Sun: Closed",
+        "Neighbourhood": "Miracle Mile",
+        "Offer Available": "Yes",
+        "Offer Details": "Laser Hair Removal 6-Session Pack, New Client Facial Promo",
+        "Branch Count": "1",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=S%26N%20Aesthetics",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=snaesthetics.example",
+        "Ads Performance Notes": "34.80% bounce rate; open Saturday 10AM-3PM Eastern.",
+        "Bounce Rate": "34.80%",
+        "Best Solution to Present": "Package Lead Follow-Up + Automated Reminder Texts",
+        "Notes for SDR": "Ask for Co-Founder Sophia Navarro or who manages promotional packages.",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      },
+      {
+        "Refrence #": "A010",
+        "Opportunity Name": "A010|MIYA Aesthetics & Wellness",
+        "Primary Contact Name ": "MIYA Aesthetics & Wellness",
+        "Primary Phone": "+12065550195",
+        "Class": "Class 2",
+        "Website Link": "https://www.miyaaesthetics.example",
+        "Website Traffic": "974",
+        "GMB Reviews": "4.9 (162)",
+        "GMB Link (Main Office)": "https://www.google.com/maps/search/?api=1&query=MIYA+Aesthetics+and+Wellness",
+        "Primary Treatment": "Botox, Dermal Fillers, RF Microneedling, Wellness Shots",
+        "Flagship Devices": "Potenza RF Microneedling, Hydrafacial",
+        "CRM / EMR / Booking Platform": "Mindbody / Web Scheduler",
+        "City": "Seattle",
+        "Time Zone": "P",
+        "Founder / Owner Name": "Miya Takahashi",
+        "Founder / Owner Title": "Founder & Principal",
+        "Decision Maker Name": "Miya Takahashi",
+        "Decision Maker Role": "Founder & Principal",
+        "DM / Owner Direct Email": "miya@miyaaesthetics.example",
+        "DM / Owner LinkedIn URL": "https://www.linkedin.com/search/results/all/?keywords=MIYA%20Aesthetics%20Wellness",
+        "Primary Email": "hello@miyaaesthetics.example",
+        "Pipeline": "ATC | Basit | Low Traffic",
+        "Stage": "01 | New Lead",
+        "Saturday Sunday": "Sat Only",
+        "Opening Hours Full": "Tue-Fri: 10AM - 6PM; Sat: 9:30AM - 2:30PM; Sun-Mon: Closed",
+        "Neighbourhood": "Bellevue",
+        "Offer Available": "Yes",
+        "Offer Details": "Wellness Membership, First-Time Botox & Wellness Bundle",
+        "Branch Count": "1",
+        "Meta Ads Library Link": "https://www.facebook.com/ads/library/?q=MIYA%20Aesthetics%20Wellness",
+        "Google Ads Link": "https://adstransparency.google.com/?region=US&q=miyaaesthetics.example",
+        "Ads Performance Notes": "37.15% bounce rate; open Saturday 9:30AM-2:30PM Pacific.",
+        "Bounce Rate": "37.15%",
+        "Best Solution to Present": "Automated Rebooking + Membership Perk Reminders",
+        "Notes for SDR": "Founder Miya Takahashi; Pacific time zone (P).",
+        "Top Performerer in neighbourhood/Town": "",
+        "Top Performerer Traffic": ""
+      }
+    ];
+
+    // =========================================================================
+    // 2. CLASS 1–5 UNIFIED SCRIPTS (CLASS 1 = CASE 1 ... CLASS 5 = CASE 5)
+    // =========================================================================
+    const CLASS_META = {
+      "Class 1": {
+        label: "Class 1",
+        summary: "Direct DM + Offer Outreach",
+        description: "Class 1 script flow: direct DM desk check, offer outreach framing, callback slot, and backup owner."
+      },
+      "Class 2": {
+        label: "Class 2",
+        summary: "Discover Outreach Owner (Offer)",
+        description: "Class 2 script flow: identify who handles outreach of the offer, capture their name, and set callback/channel."
+      },
+      "Class 3": {
+        label: "Class 3",
+        summary: "Founder / Treatment Outreach",
+        description: "Class 3 script flow: founder/DM check paired with primary treatment outreach and callback scheduling."
+      },
+      "Class 4": {
+        label: "Class 4",
+        summary: "Research + Treatment Discovery",
+        description: "Class 4 script flow: pre-call clinic check and treatment outreach discovery with gatekeeper/SMS follow-up."
+      },
+      "Class 5": {
+        label: "Class 5",
+        summary: "Direct DM + Treatment Outreach",
+        description: "Class 5 script flow: direct DM check using primary treatment outreach, callback window, and value statement."
+      }
+    };
+
+    const DEFAULT_CLASS_SCRIPTS = {
+      "Class 1": {
+        live: [
+          {
+            id: "cl1_l1",
+            step: "1. Opening",
+            tonality: "Warm & Curious",
+            text: "Hi, sorry if I missed it. Who am I speaking with at {{clinic_name}}?"
+          },
+          {
+            id: "cl1_l2",
+            step: "2. Ask for DM",
+            tonality: "Confident & Natural",
+            text: "Is {{dm_name}} on her desk?"
+          },
+          {
+            id: "cl1_l3",
+            step: "3. If Not Available",
+            tonality: "Helpful & Specific",
+            text: "Should I call {{dm_name}} around {{callback_time}}, or tomorrow at {{slot_2}}?"
+          },
+          {
+            id: "cl1_l4",
+            step: "4. Gatekeeper Question",
+            tonality: "Clear & Concise",
+            text: "It is regarding outreach of {{offer_name}} for {{clinic_name}} in {{location}}."
+          },
+          {
+            id: "cl1_l5",
+            step: "5. Backup & Value Hook",
+            tonality: "Outcome-Focused",
+            text: "Apart from {{dm_name}}, who else looks after outreach of {{offer_name}}? We help patients in {{location}} discover {{offer_name}}."
+          }
+        ],
+        voicemail: [
+          {
+            id: "cl1_v1",
+            step: "Voicemail — Class 1",
+            tonality: "Calm & Clear",
+            text: "{{clinic_name}}, this message is for {{dm_name}} regarding outreach of {{offer_name}}. Please call {{sdr_name}} back or reach out via {{channels}}."
+          }
+        ]
+      },
+      "Class 2": {
+        live: [
+          {
+            id: "cl2_l1",
+            step: "1. Opening",
+            tonality: "Warm & Polite",
+            text: "Hi, sorry if I missed it. Who am I speaking with?"
+          },
+          {
+            id: "cl2_l2",
+            step: "2. Discover Owner",
+            tonality: "Direct & Curious",
+            text: "Who looks after outreach of {{offer_name}} at {{clinic_name}}?"
+          },
+          {
+            id: "cl2_l3",
+            step: "3. Ask for Name",
+            tonality: "Conversational",
+            text: "Is {{dm_name}} at her desk right now?"
+          },
+          {
+            id: "cl2_l4",
+            step: "4. Callback & Channel",
+            tonality: "Flexible & Clear",
+            text: "Should I try around {{callback_time}} or {{slot_2}}? What is the best way to reach out — {{channels}}?"
+          }
+        ],
+        voicemail: [
+          {
+            id: "cl2_v1",
+            step: "Voicemail — Class 2",
+            tonality: "Crisp & Actionable",
+            text: "This message is for the person who looks after {{offer_name}} at {{clinic_name}}. Please share the responsible contact and best extension with {{sdr_name}}."
+          }
+        ]
+      },
+      "Class 3": {
+        live: [
+          {
+            id: "cl3_l1",
+            step: "1. Opening",
+            tonality: "Warm & Respectful",
+            text: "Hi, sorry if I missed it. Who am I speaking with at {{clinic_name}}?"
+          },
+          {
+            id: "cl3_l2",
+            step: "2. Founder / Treatment Check",
+            tonality: "Confident",
+            text: "Is {{dm_name}} at their desk, or who looks after outreach of {{treatment_name}}?"
+          },
+          {
+            id: "cl3_l3",
+            step: "3. Purpose & Value",
+            tonality: "Clear & Focused",
+            text: "Regarding outreach of {{treatment_name}} — helping more patients in {{location}} discover {{treatment_name}}."
+          },
+          {
+            id: "cl3_l4",
+            step: "4. Next Step",
+            tonality: "Polite",
+            text: "Should I call back around {{callback_time}} or {{slot_2}} via {{channels}}?"
+          }
+        ],
+        voicemail: [
+          {
+            id: "cl3_v1",
+            step: "Voicemail — Class 3",
+            tonality: "Clear & Direct",
+            text: "{{clinic_name}}, this message is for {{dm_name}} regarding outreach of {{treatment_name}} in {{location}}. This is {{sdr_name}}."
+          }
+        ]
+      },
+      "Class 4": {
+        live: [
+          {
+            id: "cl4_l1",
+            step: "1. Pre-Call Check",
+            tonality: "Internal Prep",
+            text: "Confirm {{treatment_name}} and {{location}} details for {{clinic_name}} before speaking."
+          },
+          {
+            id: "cl4_l2",
+            step: "2. Opening",
+            tonality: "Warm & Curious",
+            text: "Hi, sorry if I missed it. Who am I speaking with?"
+          },
+          {
+            id: "cl4_l3",
+            step: "3. Treatment Discovery",
+            tonality: "Conversational",
+            text: "Who looks after outreach of {{treatment_name}} at {{clinic_name}} in {{location}}?"
+          },
+          {
+            id: "cl4_l4",
+            step: "4. Callback / Channel",
+            tonality: "Helpful",
+            text: "Should I follow up at {{slot_2}} or connect via {{channels}}?"
+          }
+        ],
+        voicemail: [
+          {
+            id: "cl4_v1",
+            step: "Voicemail — Class 4",
+            tonality: "Polite & Clear",
+            text: "This message is for the person handling outreach of {{treatment_name}} at {{clinic_name}}. Please message {{sdr_name}} with the best contact details."
+          }
+        ]
+      },
+      "Class 5": {
+        live: [
+          {
+            id: "cl5_l1",
+            step: "1. Opening",
+            tonality: "Warm & Curious",
+            text: "Hi, sorry if I missed it. Who am I speaking with?"
+          },
+          {
+            id: "cl5_l2",
+            step: "2. Direct DM Check",
+            tonality: "Confident & Familiar",
+            text: "Is {{dm_name}} on her desk?"
+          },
+          {
+            id: "cl5_l3",
+            step: "3. Callback & Gatekeeper",
+            tonality: "Clear & Concise",
+            text: "Should I call {{dm_name}} around {{callback_time}}? It is regarding outreach of {{treatment_name}} in {{location}}."
+          },
+          {
+            id: "cl5_l4",
+            step: "4. Backup & Value",
+            tonality: "Outcome-Focused",
+            text: "Apart from {{dm_name}}, who else handles outreach of {{treatment_name}} for {{clinic_name}}?"
+          }
+        ],
+        voicemail: [
+          {
+            id: "cl5_v1",
+            step: "Voicemail — Class 5",
+            tonality: "Calm & Unhurried",
+            text: "{{clinic_name}}, this message is for {{dm_name}} regarding outreach of {{treatment_name}}. Please call {{sdr_name}} back."
+          }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 3. TIME ZONE & SCHEDULE PARSING (EASTERN, CENTRAL, MOUNTAIN, PACIFIC)
+    // =========================================================================
+    const TIMEZONE_OPTIONS = [
+      { key: "Eastern", label: "Eastern", codes: ["E", "EST", "EDT", "EASTERN", "AMERICA/NEW_YORK"], iana: "America/New_York" },
+      { key: "Central", label: "Central", codes: ["C", "CST", "CDT", "CENTRAL", "AMERICA/CHICAGO"], iana: "America/Chicago" },
+      { key: "Mountain", label: "Mountain", codes: ["M", "MST", "MDT", "MOUNTAIN", "AMERICA/DENVER"], iana: "America/Denver" },
+      { key: "Pacific", label: "Pacific", codes: ["P", "PST", "PDT", "PACIFIC", "AMERICA/LOS_ANGELES"], iana: "America/Los_Angeles" }
+    ];
+
+    const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const DAY_SHORT_TO_INDEX = {
+      sun: 0, sunday: 0,
+      mon: 1, monday: 1,
+      tue: 2, tues: 2, tuesday: 2,
+      wed: 3, wednesday: 3,
+      thu: 4, thur: 4, thurs: 4, thursday: 4,
+      fri: 5, friday: 5,
+      sat: 6, saturday: 6
+    };
+
+    function normalizeTimeZoneKey(rawTz) {
+      const cleaned = String(rawTz || "").trim().toUpperCase();
+      if (!cleaned) return "Eastern";
+      for (const tz of TIMEZONE_OPTIONS) {
+        if (tz.codes.includes(cleaned)) return tz.key;
+      }
+      if (cleaned.startsWith("E")) return "Eastern";
+      if (cleaned.startsWith("C")) return "Central";
+      if (cleaned.startsWith("M")) return "Mountain";
+      if (cleaned.startsWith("P")) return "Pacific";
+      return "Eastern";
+    }
+
+    function getTzMeta(tzKey) {
+      return TIMEZONE_OPTIONS.find((t) => t.key === tzKey) || TIMEZONE_OPTIONS[0];
+    }
+
+    function getEffectivePktNow() {
+      if (state.pktSim.enabled) {
+        const dayIdx = DAY_NAMES.indexOf(state.pktSim.dayName);
+        const safeDayIdx = dayIdx >= 0 ? dayIdx : 0;
+        const mins = Number.isFinite(state.pktSim.minutes) ? state.pktSim.minutes : 0;
+        const hh = Math.floor(mins / 60);
+        const mm = mins % 60;
+        return {
+          dayIndex: safeDayIdx,
+          dayName: DAY_NAMES[safeDayIdx],
+          minutesOfDay: mins,
+          formatted: `${DAY_NAMES[safeDayIdx]} ${formatMinutes12h(mins)} (${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")})`
+        };
+      }
+
+      const now = new Date();
+      // PKT is UTC+5
+      const pktMs = now.getTime() + 5 * 60 * 60 * 1000;
+      const pktDate = new Date(pktMs);
+      const dayIndex = pktDate.getUTCDay();
+      const minutesOfDay = pktDate.getUTCHours() * 60 + pktDate.getUTCMinutes();
+      return {
+        dayIndex,
+        dayName: DAY_NAMES[dayIndex],
+        minutesOfDay,
+        formatted: `${DAY_NAMES[dayIndex]} ${formatMinutes12h(minutesOfDay)}`
+      };
+    }
+
+    function convertPktToLocalZone(pktDayIndex, pktMinutesOfDay, tzKey) {
+      const tzMeta = getTzMeta(tzKey);
+      // Anchor on a known Sunday UTC midnight (2026-12-13 is Sunday)
+      const baseSundayUtcMs = Date.UTC(2026, 11, 13, 0, 0, 0);
+      const pktInstantUtcMs = baseSundayUtcMs + pktDayIndex * 86400000 + (pktMinutesOfDay - 5 * 60) * 60000;
+      const localDate = new Date(pktInstantUtcMs);
+
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: tzMeta.iana,
+        weekday: "long",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).formatToParts(localDate);
+
+      let localDayName = "Sunday";
+      let localHour = 0;
+      let localMinute = 0;
+      for (const p of parts) {
+        if (p.type === "weekday") localDayName = p.value;
+        if (p.type === "hour") localHour = parseInt(p.value, 10) % 24;
+        if (p.type === "minute") localMinute = parseInt(p.value, 10);
+      }
+
+      const localDayIndex = DAY_NAMES.indexOf(localDayName);
+      const localMinutesOfDay = localHour * 60 + localMinute;
+      return {
+        dayIndex: localDayIndex >= 0 ? localDayIndex : 0,
+        dayName: localDayName,
+        minutesOfDay: localMinutesOfDay,
+        formatted: `${localDayName.slice(0, 3)} ${formatMinutes12h(localMinutesOfDay)}`
+      };
+    }
+
+    function formatMinutes12h(mins) {
+      const norm = ((mins % 1440) + 1440) % 1440;
+      const h24 = Math.floor(norm / 60);
+      const m = norm % 60;
+      const ampm = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+    }
+
+    function parseTimeToMinutes(rawStr) {
+      const s = String(rawStr || "").trim().toUpperCase().replace(/\s+/g, "");
+      const match = s.match(/^(\d{1,2})(?::(\d{2}))?(AM|PM)?$/);
+      if (!match) return null;
+      let h = parseInt(match[1], 10);
+      const m = match[2] ? parseInt(match[2], 10) : 0;
+      const meridiem = match[3] || null;
+      if (m < 0 || m > 59) return null;
+
+      if (meridiem === "AM") {
+        if (h === 12) h = 0;
+      } else if (meridiem === "PM") {
+        if (h !== 12) h += 12;
+      }
+      if (h < 0 || h > 24) return null;
+      return h * 60 + m;
+    }
+
+    function expandDaySpec(specText) {
+      const days = new Set();
+      const parts = String(specText || "").split(",");
+      for (const part of parts) {
+        const trimmed = part.trim().toLowerCase();
+        if (!trimmed) continue;
+        if (trimmed.includes("-")) {
+          const [startRaw, endRaw] = trimmed.split("-").map((x) => x.trim());
+          const startIdx = DAY_SHORT_TO_INDEX[startRaw];
+          const endIdx = DAY_SHORT_TO_INDEX[endRaw];
+          if (startIdx !== undefined && endIdx !== undefined) {
+            let cur = startIdx;
+            let guard = 0;
+            while (guard < 8) {
+              days.add(cur);
+              if (cur === endIdx) break;
+              cur = (cur + 1) % 7;
+              guard++;
+            }
+          }
+        } else {
+          const idx = DAY_SHORT_TO_INDEX[trimmed];
+          if (idx !== undefined) days.add(idx);
+        }
+      }
+      return days;
+    }
+
+    function evaluateScheduleForProspect(rec) {
+      const pkt = getEffectivePktNow();
+      const local = convertPktToLocalZone(pkt.dayIndex, pkt.minutesOfDay, rec.timeZone);
+      const targetDayIdx = local.dayIndex;
+      const targetMins = local.minutesOfDay;
+
+      const satSunVal = String(rec.saturdaySunday || "").trim().toLowerCase();
+      const fullHoursText = String(rec.openingHoursFull || "").trim();
+
+      // Check explicit Saturday Sunday column rule first for weekends
+      if (targetDayIdx === 0 && satSunVal.includes("closed")) {
+        return {
+          dayMatch: false,
+          timeMatch: false,
+          localSummary: local.formatted,
+          reason: "Closed on Sunday"
+        };
+      }
+      if (targetDayIdx === 6 && satSunVal.includes("closed")) {
+        return {
+          dayMatch: false,
+          timeMatch: false,
+          localSummary: local.formatted,
+          reason: "Closed on Saturday (Sat/Sun Closed)"
+        };
+      }
+
+      // Parse segments from Opening Hours Full (e.g., "Mon-Thu: 8:30AM - 7PM; Sat: 9AM - 2PM")
+      const segments = fullHoursText.split(";").map((s) => s.trim()).filter(Boolean);
+      let matchedWindow = null;
+      let explicitlyClosedOnDay = false;
+
+      for (const seg of segments) {
+        const colonIdx = seg.indexOf(":");
+        if (colonIdx === -1) continue;
+        const dayPart = seg.slice(0, colonIdx).trim();
+        const hoursPart = seg.slice(colonIdx + 1).trim();
+        const daysSet = expandDaySpec(dayPart);
+        if (!daysSet.has(targetDayIdx)) continue;
+
+        if (/closed/i.test(hoursPart)) {
+          explicitlyClosedOnDay = true;
+          continue;
+        }
+
+        // Match time range like "9AM - 2PM" or "8:30AM - 5:00PM"
+        const rangeMatch = hoursPart.match(/(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)\s*[-–—to]+\s*(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)/i);
+        if (rangeMatch) {
+          let openMins = parseTimeToMinutes(rangeMatch[1]);
+          let closeMins = parseTimeToMinutes(rangeMatch[2]);
+          if (openMins !== null && closeMins !== null) {
+            // Infer AM/PM if omitted on open side
+            if (!/AM|PM/i.test(rangeMatch[1]) && /PM/i.test(rangeMatch[2]) && openMins < closeMins && openMins < 720) {
+              // Keep as is if already sensible
+            }
+            if (closeMins <= openMins) {
+              closeMins += 12 * 60;
+            }
+            matchedWindow = { openMins, closeMins, raw: hoursPart };
+            break;
+          }
+        }
+      }
+
+      if (targetDayIdx === 6 && satSunVal.includes("sat only") && !matchedWindow) {
+        return {
+          dayMatch: true,
+          timeMatch: false,
+          localSummary: local.formatted,
+          reason: "Sat Only (no Saturday hours listed)"
+        };
+      }
+
+      if (!matchedWindow || explicitlyClosedOnDay) {
+        return {
+          dayMatch: false,
+          timeMatch: false,
+          localSummary: local.formatted,
+          reason: `Closed ${local.dayName.slice(0, 3)} (${local.formatted})`
+        };
+      }
+
+      const isWithinTime = targetMins >= matchedWindow.openMins && targetMins <= matchedWindow.closeMins;
+      return {
+        dayMatch: true,
+        timeMatch: isWithinTime,
+        localSummary: local.formatted,
+        reason: isWithinTime
+          ? `Open (${matchedWindow.raw}) • ${local.formatted}`
+          : `Closed now (${matchedWindow.raw}) • ${local.formatted}`
+      };
+    }
+
+    // =========================================================================
+    // 4. DATA PARSING & NORMALIZATION (ALL 37 COLUMNS)
+    // =========================================================================
+    function parseDelimitedText(text, delimiter) {
+      const rows = [];
+      let curRow = [];
+      let curCell = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const nextCh = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && nextCh === '"') {
+            curCell += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            curCell += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delimiter) {
+            curRow.push(curCell);
+            curCell = "";
+          } else if (ch === "\r" && nextCh === "\n") {
+            curRow.push(curCell);
+            rows.push(curRow);
+            curRow = [];
+            curCell = "";
+            i++;
+          } else if (ch === "\n" || ch === "\r") {
+            curRow.push(curCell);
+            rows.push(curRow);
+            curRow = [];
+            curCell = "";
+          } else {
+            curCell += ch;
+          }
+        }
+      }
+
+      if (curCell.length > 0 || curRow.length > 0) {
+        curRow.push(curCell);
+        rows.push(curRow);
+      }
+
+      const nonEmptyRows = rows.filter((r) => r.some((c) => String(c || "").trim() !== ""));
+      if (nonEmptyRows.length < 2) return [];
+
+      const headers = nonEmptyRows[0].map((h) => String(h || "").trim());
+      const records = [];
+
+      for (let r = 1; r < nonEmptyRows.length; r++) {
+        const rowArr = nonEmptyRows[r];
+        const obj = {};
+        for (let c = 0; c < headers.length; c++) {
+          const key = headers[c] || `Column_${c + 1}`;
+          obj[key] = rowArr[c] !== undefined ? String(rowArr[c]).trim() : "";
+        }
+        records.push(obj);
+      }
+      return records;
+    }
+
+    function parseSheetText(rawText) {
+      const trimmed = String(rawText || "").trim();
+      if (!trimmed) return [];
+
+      if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+        const parsed = JSON.parse(trimmed);
+        return Array.isArray(parsed) ? parsed : [parsed];
+      }
+
+      const firstLine = trimmed.split(/\r?\n/)[0] || "";
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      const delimiter = tabCount > commaCount ? "\t" : ",";
+      return parseDelimitedText(trimmed, delimiter);
+    }
+
+    function parseTrafficNumber(rawTraffic) {
+      const str = String(rawTraffic || "").trim().toLowerCase();
+      if (!str) return null;
+      const kMatch = str.match(/^([\d,]+(?:\.\d+)?)\s*k$/);
+      if (kMatch) {
+        const num = parseFloat(kMatch[1].replace(/,/g, ""));
+        return Number.isFinite(num) ? Math.round(num * 1000) : null;
+      }
+      const cleaned = str.replace(/[^0-9.]/g, "");
+      if (!cleaned) return null;
+      const val = parseFloat(cleaned);
+      return Number.isFinite(val) ? val : null;
+    }
+
+    function splitMultiItems(rawStr) {
+      const cleaned = String(rawStr || "").trim();
+      if (!cleaned) return [];
+      if (/^no public membership/i.test(cleaned) || /^consultation-based pricing$/i.test(cleaned)) {
+        return [cleaned];
+      }
+      return cleaned
+        .split(/\s*(?:,|;|\||•|\n)\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    function normalizeProspectRecord(rawObj, idx) {
+      const lowerMap = {};
+      for (const [k, v] of Object.entries(rawObj || {})) {
+        lowerMap[String(k).trim().toLowerCase()] = v;
+      }
+
+      const pick = (...candidates) => {
+        for (const cand of candidates) {
+          const val = lowerMap[cand.toLowerCase()];
+          if (val !== undefined && String(val).trim() !== "") {
+            return String(val).trim();
+          }
+        }
+        return "";
+      };
+
+      const refNum = pick("refrence #", "reference #", "ref #", "ref#", "ref") || `R${String(idx + 1).padStart(3, "0")}`;
+      const oppName = pick("opportunity name");
+      const primaryContact = pick("primary contact name ", "primary contact name", "business name");
+      const businessName = primaryContact || (oppName.includes("|") ? oppName.split("|").slice(1).join("|").trim() : oppName) || "Unnamed Prospect";
+
+      const rawClass = pick("class");
+      const classMatch = rawClass.match(/([1-5])/);
+      const className = classMatch ? `Class ${classMatch[1]}` : "Class 1";
+
+      const tzKey = normalizeTimeZoneKey(pick("time zone", "timezone", "tz"));
+      const trafficRaw = pick("website traffic", "web traffic", "traffic");
+      const trafficNum = parseTrafficNumber(trafficRaw);
+
+      const dmName = pick("decision maker name", "decision name", "dm name");
+      const founderName = pick("founder / owner name", "founder name", "founder") || "—";
+      const designation = pick("decision maker role", "decision role", "founder / owner title") || "—";
+
+      const city = pick("city") || "—";
+      const neighborhood = pick("neighbourhood", "neighborhood") || "";
+      const saturdaySunday = pick("saturday sunday", "sat/sun") || "";
+      const openingHoursFull = pick("opening hours full", "opening hours") || "";
+
+      const offerAvailable = pick("offer available") || "";
+      const offerDetails = pick("offer details", "offer") || "";
+      const primaryTreatment = pick("primary treatment", "treatment") || "";
+
+      const offersList = splitMultiItems(offerDetails);
+      const treatmentsList = splitMultiItems(primaryTreatment);
+
+      const bestAreaRaw = pick("top performerer in neighbourhood/town", "top performer in neighbourhood/town", "best in area");
+      const bestTrafficRaw = pick("top performerer traffic", "top performer traffic", "best web traffic");
+
+      return {
+        raw: rawObj,
+        ref: refNum,
+        businessName,
+        phone: pick("primary phone", "phone") || "—",
+        className,
+        website: pick("website link", "website") || "—",
+        trafficRaw,
+        trafficNum,
+        trafficDisplay: trafficRaw || "—",
+        gmbReviews: pick("gmb reviews", "gmb review") || "—",
+        gmbLink: pick("gmb link (main office)", "gmb link") || "—",
+        treatmentsList,
+        offersList,
+        offerAvailable,
+        combinedCrmBooking: pick("crm / emr / booking platform", "crm/emr", "booking platform") || "—",
+        city,
+        timeZone: tzKey,
+        founder: founderName,
+        decisionMaker: dmName || "—",
+        designation,
+        stage: pick("stage") || "—",
+        saturdaySunday,
+        openingHoursFull,
+        neighborhood,
+        neighborhoodCustom: false,
+        branchCount: pick("branch count") || "—",
+        bounceRate: pick("bounce rate") || "—",
+        bestSolution: pick("best solution to present") || "—",
+        sdrNotes: pick("notes for sdr") || "—",
+        bestArea: bestAreaRaw || "Not listed in sheet (blank)",
+        bestTraffic: bestTrafficRaw || "Not listed in sheet (blank)"
+      };
+    }
+
+    // =========================================================================
+    // 5. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      activeTab: 1,
+      sourceLabel: "Primary Data Source (Sheet1 • 10 Records)",
+      allRecords: [],
+      filteredRecords: [],
+      currentIndex: 0,
+      outsideRefRecord: null,
+
+      // Tab 1 Filter Toggles & Selections
+      filtersMarked: {
+        tz: true,
+        class: true,
+        traffic: true,
+        schedule: false
+      },
+      selectedTimeZones: ["Eastern", "Central", "Mountain", "Pacific"],
+      selectedClasses: ["Class 1", "Class 2", "Class 3", "Class 4", "Class 5"],
+      trafficBuckets: {
+        lt8k: true, // <= 8,000 (includes exact 8,000)
+        gt8k: true  // > 8,000
+      },
+      scheduleMatchMode: "both", // "both" | "day" | "time"
+      pktSim: {
+        enabled: false,
+        dayName: "Sunday",
+        minutes: 21 * 60 + 39
+      },
+
+      // Tab 3 Script State
+      selectedClassScript: "Class 1",
+      scriptMode: "live", // "live" | "voicemail"
+      editingScriptId: null,
+      scriptsByClass: JSON.parse(JSON.stringify(DEFAULT_CLASS_SCRIPTS)),
+      scriptVars: {
+        dm_name: "",
+        clinic_name: "",
+        offer_name: "",
+        treatment_name: "",
+        location: "",
+        front_desk: "",
+        callback_time: "2:00 PM",
+        slot_2: "Tomorrow at 10:00 AM",
+        sdr_name: "Basit Saeed",
+        channels: "SMS or Email"
+      }
+    };
+
+    // =========================================================================
+    // 6. TAB SWITCHING & TOAST NOTIFICATIONS
+    // =========================================================================
+    function showToast(msg, variant = "info") {
+      const stack = document.getElementById("toast-stack");
+      const el = document.createElement("div");
+      const palette = {
+        info: "bg-[#1e293b] text-white border-[#64748b]",
+        success: "bg-[#1f3b2c] text-white border-[#52946d]",
+        warn: "bg-[#4a3513] text-white border-[#d49b35]",
+        error: "bg-[#4c1d24] text-white border-[#e06c75]"
+      };
+      el.className = `pointer-events-auto rounded-xl border-l-4 px-4 py-2.5 text-xs sm:text-sm font-semibold shadow-lg transition-opacity duration-200 ${palette[variant] || palette.info}`;
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.classList.add("opacity-0");
+        setTimeout(() => el.remove(), 220);
+      }, 2500);
+    }
+
+    function setDataStatus(msg, variant = "info") {
+      const bar = document.getElementById("data-status-bar");
+      const styles = {
+        info: "bg-[#dce7f0] text-[#1e3a52] border-[#9fb8ce]",
+        success: "bg-[#dff0e5] text-[#1d472e] border-[#96c5a7]",
+        warn: "bg-[#f6ebd2] text-[#5e3f0e] border-[#dfc082]",
+        error: "bg-[#f9e1e4] text-[#6e1d27] border-[#e3a5ad]"
+      };
+      bar.className = `rounded-xl px-3.5 py-2 text-xs font-semibold border ${styles[variant] || styles.info}`;
+      bar.textContent = msg;
+      bar.classList.remove("hidden");
+    }
+
+    function switchTab(tabNum) {
+      state.activeTab = tabNum;
+      [1, 2, 3].forEach((n) => {
+        const panel = document.getElementById(`tab-panel-${n}`);
+        const btn = document.getElementById(`tab-btn-${n}`);
+        if (n === tabNum) {
+          panel.classList.remove("hidden");
+          btn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-[#335c67] text-white shadow-2xs";
+        } else {
+          panel.classList.add("hidden");
+          btn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-[#e6ecf2] text-slate-700 hover:bg-[#d8e1eb]";
+        }
+      });
+
+      if (tabNum === 2) {
+        renderProspectCard();
+      } else if (tabNum === 3) {
+        renderTab3();
+      }
+    }
+
+    // =========================================================================
+    // 7. DATA LOADING (DEFAULT SHEET1, GOOGLE SHEETS CSV, FILE, PASTE)
+    // =========================================================================
+    function loadRowsIntoState(rawRows, label) {
+      const normalized = rawRows.map((row, i) => normalizeProspectRecord(row, i));
+      state.allRecords = normalized;
+      state.sourceLabel = `${label} • ${normalized.length} Records`;
+      state.outsideRefRecord = null;
+      document.getElementById("header-source-badge").textContent = state.sourceLabel;
+      applyAllFilters();
+      const first = getActiveRecord();
+      if (first) {
+        applyProspectToScript(first, true);
+      }
+    }
+
+    function resetToDefaultSheet1() {
+      loadRowsIntoState(DEFAULT_SHEET1_ROWS, "Primary Data Source (Sheet1)");
+      setDataStatus("Restored all 10 records (A001–A010) and 37 columns from Primary Data Source Sheet1.", "info");
+      showToast("Default Sheet1 data restored.", "info");
+    }
+
+    function togglePasteDrawer() {
+      document.getElementById("paste-drawer").classList.toggle("hidden");
+    }
+
+    function handleCsvFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const text = String(e.target.result || "");
+          const rows = parseSheetText(text);
+          if (!rows.length) {
+            setDataStatus("Could not find data rows in the uploaded file.", "error");
+            return;
+          }
+          loadRowsIntoState(rows, file.name);
+          setDataStatus(`Loaded ${rows.length} rows from "${file.name}".`, "success");
+          showToast(`Loaded ${rows.length} rows from ${file.name}.`, "success");
+        } catch (err) {
+          setDataStatus(`Error reading file: ${err.message}`, "error");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function applyPastedSheetData() {
+      const raw = document.getElementById("paste-data-textarea").value;
+      try {
+        const rows = parseSheetText(raw);
+        if (!rows.length) {
+          setDataStatus("No valid rows found in pasted text. Include a header row for CSV/TSV.", "warn");
+          return;
+        }
+        loadRowsIntoState(rows, "Pasted Sheet Data");
+        setDataStatus(`Loaded ${rows.length} pasted rows.`, "success");
+        showToast(`Loaded ${rows.length} pasted rows.`, "success");
+      } catch (err) {
+        setDataStatus(`Parse error: ${err.message}`, "error");
+      }
+    }
+
+    async function fetchGoogleSheetCsv() {
+      const input = document.getElementById("gsheet-csv-url");
+      const btn = document.getElementById("btn-refresh-gsheet");
+      let url = (input.value || "").trim();
+
+      if (!url) {
+        setDataStatus("Enter a published Google Sheets CSV URL first.", "warn");
+        return;
+      }
+
+      // Convert standard /edit?usp=sharing sheet URL to /export?format=csv if user pasted a sheet link
+      const editMatch = url.match(/https:\/\/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (editMatch && !url.includes("/pub?") && !url.includes("/export?")) {
+        url = `https://docs.google.com/spreadsheets/d/${editMatch[1]}/export?format=csv`;
+        input.value = url;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "↻ Fetching...";
+      try {
+        const resp = await fetch(url, { cache: "no-store" });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        const csvText = await resp.text();
+        if (/<!doctype html>|<html/i.test(csvText)) {
+          throw new Error("Received HTML instead of CSV. Ensure the sheet is published to web as CSV.");
+        }
+        const rows = parseSheetText(csvText);
+        if (!rows.length) {
+          throw new Error("CSV returned 0 data rows.");
+        }
+        loadRowsIntoState(rows, "Google Sheets CSV");
+        setDataStatus(`Synced ${rows.length} rows from Google Sheets CSV.`, "success");
+        showToast(`Synced ${rows.length} rows from Google Sheet.`, "success");
+      } catch (err) {
+        setDataStatus(
+          `Could not auto-fetch Google Sheet CSV (${err.message}). Using current dataset — you can also upload or paste CSV directly.`,
+          "warn"
+        );
+        showToast("Google Sheet fetch needed fallback; data kept intact.", "warn");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "↻ Refresh from Google Sheet CSV";
+      }
+    }
+
+    // =========================================================================
+    // 8. TAB 1 FILTER CONTROLS & EVALUATION
+    // =========================================================================
+    function renderFilterOptionControls() {
+      // Filter #1: Time Zone (Strictly Eastern, Central, Mountain, Pacific)
+      const tzGroup = document.getElementById("tz-options-group");
+      tzGroup.innerHTML = TIMEZONE_OPTIONS.map((tz) => {
+        const active = state.selectedTimeZones.includes(tz.key);
+        return `
+          <button
+            type="button"
+            onclick="toggleTimeZoneOption('${tz.key}')"
+            class="px-3 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer ${
+              active
+                ? "bg-[#335c67] text-white border-[#335c67] shadow-2xs"
+                : "bg-white text-slate-700 border-[#cbd5e1] hover:bg-slate-50"
+            }"
+          >
+            ${tz.label}
+          </button>
+        `;
+      }).join("");
+
+      // Filter #2: Class 1 - Class 5
+      const classGroup = document.getElementById("class-options-group");
+      classGroup.innerHTML = ["Class 1", "Class 2", "Class 3", "Class 4", "Class 5"].map((cls) => {
+        const active = state.selectedClasses.includes(cls);
+        return `
+          <button
+            type="button"
+            onclick="toggleClassOption('${cls}')"
+            class="px-3.5 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer ${
+              active
+                ? "bg-[#3a5a40] text-white border-[#3a5a40] shadow-2xs"
+                : "bg-white text-slate-700 border-[#c6d3c9] hover:bg-[#f7faf8]"
+            }"
+          >
+            ${cls}
+          </button>
+        `;
+      }).join("");
+
+      // Traffic Bucket buttons
+      const ltBtn = document.getElementById("traffic-btn-lt8k");
+      const gtBtn = document.getElementById("traffic-btn-gt8k");
+      ltBtn.className = state.trafficBuckets.lt8k
+        ? "px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer bg-[#7a5822] text-white border-[#7a5822] shadow-2xs"
+        : "px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer bg-white text-slate-800 border-[#d6cfc2] hover:bg-[#faf8f4]";
+      gtBtn.className = state.trafficBuckets.gt8k
+        ? "px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer bg-[#7a5822] text-white border-[#7a5822] shadow-2xs"
+        : "px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer bg-white text-slate-800 border-[#d6cfc2] hover:bg-[#faf8f4]";
+
+      // Schedule match mode buttons
+      ["both", "day", "time"].forEach((mode) => {
+        const b = document.getElementById(`sched-mode-${mode}`);
+        b.className = state.scheduleMatchMode === mode
+          ? "py-2 px-2.5 rounded-xl border text-xs font-extrabold transition cursor-pointer bg-[#3d5a73] text-white border-[#3d5a73]"
+          : "py-2 px-2.5 rounded-xl border text-xs font-extrabold transition cursor-pointer bg-white text-slate-700 border-[#cbd5e1] hover:bg-slate-50";
+      });
+    }
+
+    function toggleTimeZoneOption(tzKey) {
+      const idx = state.selectedTimeZones.indexOf(tzKey);
+      if (idx >= 0) {
+        if (state.selectedTimeZones.length > 1) {
+          state.selectedTimeZones.splice(idx, 1);
+        }
+      } else {
+        state.selectedTimeZones.push(tzKey);
+      }
+      applyAllFilters();
+    }
+
+    function toggleClassOption(clsKey) {
+      const idx = state.selectedClasses.indexOf(clsKey);
+      if (idx >= 0) {
+        if (state.selectedClasses.length > 1) {
+          state.selectedClasses.splice(idx, 1);
+        }
+      } else {
+        state.selectedClasses.push(clsKey);
+      }
+      applyAllFilters();
+    }
+
+    function toggleTrafficBucket(bucketKey) {
+      const otherKey = bucketKey === "lt8k" ? "gt8k" : "lt8k";
+      if (state.trafficBuckets[bucketKey] && !state.trafficBuckets[otherKey]) {
+        return; // Keep at least one selected while marked
+      }
+      state.trafficBuckets[bucketKey] = !state.trafficBuckets[bucketKey];
+      applyAllFilters();
+    }
+
+    function setScheduleMatchMode(mode) {
+      state.scheduleMatchMode = mode;
+      applyAllFilters();
+    }
+
+    function togglePktSimulation() {
+      const checked = document.getElementById("pkt-sim-toggle").checked;
+      state.pktSim.enabled = checked;
+      document.getElementById("pkt-sim-controls").classList.toggle("hidden", !checked);
+      document.getElementById("pkt-sim-tag").classList.toggle("hidden", !checked);
+      updatePktClockDisplay();
+      applyAllFilters();
+    }
+
+    function updatePktSimulationValues() {
+      const dayVal = document.getElementById("pkt-sim-day").value;
+      const timeVal = document.getElementById("pkt-sim-time").value || "00:00";
+      const [hh, mm] = timeVal.split(":").map((n) => parseInt(n, 10) || 0);
+      state.pktSim.dayName = dayVal;
+      state.pktSim.minutes = hh * 60 + mm;
+      updatePktClockDisplay();
+      applyAllFilters();
+    }
+
+    function resetAllFilterSelections() {
+      state.filtersMarked = {
+        tz: true,
+        class: true,
+        traffic: true,
+        schedule: false
+      };
+      state.selectedTimeZones = ["Eastern", "Central", "Mountain", "Pacific"];
+      state.selectedClasses = ["Class 1", "Class 2", "Class 3", "Class 4", "Class 5"];
+      state.trafficBuckets = { lt8k: true, gt8k: true };
+      state.scheduleMatchMode = "both";
+
+      document.getElementById("mark-tz-filter").checked = true;
+      document.getElementById("mark-class-filter").checked = true;
+      document.getElementById("mark-traffic-filter").checked = true;
+      document.getElementById("mark-schedule-filter").checked = false;
+
+      applyAllFilters();
+      showToast("Filters reset.", "info");
+    }
+
+    function applyAllFilters() {
+      state.filtersMarked.tz = document.getElementById("mark-tz-filter").checked;
+      state.filtersMarked.class = document.getElementById("mark-class-filter").checked;
+      state.filtersMarked.traffic = document.getElementById("mark-traffic-filter").checked;
+      state.filtersMarked.schedule = document.getElementById("mark-schedule-filter").checked;
+
+      const matched = [];
+      for (const rec of state.allRecords) {
+        // 1. Time Zone filter
+        if (state.filtersMarked.tz && !state.selectedTimeZones.includes(rec.timeZone)) {
+          continue;
+        }
+
+        // 2. Class filter
+        if (state.filtersMarked.class && !state.selectedClasses.includes(rec.className)) {
+          continue;
+        }
+
+        // 3. Website Traffic filter: <= 8,000 in Less than 8k; > 8,000 in More than 8k
+        if (state.filtersMarked.traffic && rec.trafficNum !== null) {
+          const isLt8k = rec.trafficNum <= 8000;
+          const isGt8k = rec.trafficNum > 8000;
+          const allowedByBucket =
+            (state.trafficBuckets.lt8k && isLt8k) ||
+            (state.trafficBuckets.gt8k && isGt8k);
+          if (!allowedByBucket) {
+            continue;
+          }
+        }
+
+        // 4. PKT Day & Time schedule filter
+        const sched = evaluateScheduleForProspect(rec);
+        rec._schedEval = sched;
+        if (state.filtersMarked.schedule) {
+          if (state.scheduleMatchMode === "both" && !(sched.dayMatch && sched.timeMatch)) {
+            continue;
+          }
+          if (state.scheduleMatchMode === "day" && !sched.dayMatch) {
+            continue;
+          }
+          if (state.scheduleMatchMode === "time" && !sched.timeMatch) {
+            continue;
+          }
+        }
+
+        matched.push(rec);
+      }
+
+      state.filteredRecords = matched;
+      if (state.currentIndex >= matched.length) {
+        state.currentIndex = 0;
+      }
+
+      renderFilterOptionControls();
+      renderFilteredQueueTable();
+      updateQueueSummaryPill();
+      if (state.activeTab === 2) {
+        renderProspectCard();
+      }
+    }
+
+    function updateQueueSummaryPill() {
+      const pill = document.getElementById("queue-summary-pill");
+      pill.textContent = `Matching Queue: ${state.filteredRecords.length} / ${state.allRecords.length}`;
+      document.getElementById("filtered-count-label").textContent = String(state.filteredRecords.length);
+    }
+
+    function renderFilteredQueueTable() {
+      const tbody = document.getElementById("filtered-queue-tbody");
+      if (!state.filteredRecords.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="px-4 py-6 text-center text-xs sm:text-sm text-slate-500">
+              No records match the currently marked filter criteria.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.filteredRecords.map((rec, idx) => {
+        const sched = rec._schedEval || evaluateScheduleForProspect(rec);
+        const badgeStyle = sched.dayMatch && sched.timeMatch
+          ? "bg-[#dff0e5] text-[#1d472e] border-[#9ec9ad]"
+          : sched.dayMatch
+            ? "bg-[#f6ebd2] text-[#6b4914] border-[#e2c283]"
+            : "bg-[#f1f5f9] text-slate-600 border-slate-300";
+
+        return `
+          <tr onclick="jumpToQueueIndex(${idx})" class="hover:bg-[#f4f8fb] cursor-pointer transition">
+            <td class="px-3.5 py-2.5 font-mono font-extrabold text-[#335c67]">${escapeHtml(rec.ref)}</td>
+            <td class="px-3.5 py-2.5 font-bold text-slate-900">${escapeHtml(rec.businessName)}</td>
+            <td class="px-3.5 py-2.5 font-semibold text-slate-800">${escapeHtml(rec.className)}</td>
+            <td class="px-3.5 py-2.5 font-semibold text-slate-800">${escapeHtml(rec.timeZone)}</td>
+            <td class="px-3.5 py-2.5 text-slate-700">${escapeHtml(rec.city)}</td>
+            <td class="px-3.5 py-2.5 font-semibold text-slate-800">${escapeHtml(rec.trafficDisplay)}</td>
+            <td class="px-3.5 py-2.5">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeStyle}">
+                ${escapeHtml(sched.reason)}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function jumpToQueueIndex(idx) {
+      state.outsideRefRecord = null;
+      state.currentIndex = idx;
+      switchTab(2);
+    }
+
+    // =========================================================================
+    // 9. TAB 2: PROSPECT CARD (2A.jpeg & 2B.jpeg + NEIGHBORHOOD INPUT)
+    // =========================================================================
+    function getActiveRecord() {
+      if (state.outsideRefRecord) {
+        return state.outsideRefRecord;
+      }
+      if (state.filteredRecords.length > 0 && state.currentIndex < state.filteredRecords.length) {
+        return state.filteredRecords[state.currentIndex];
+      }
+      return null;
+    }
+
+    function navigateProspect(delta) {
+      if (!state.filteredRecords.length) {
+        showToast("No prospects in current filtered queue.", "warn");
+        return;
+      }
+      state.outsideRefRecord = null;
+      document.getElementById("out-of-filter-banner").classList.add("hidden");
+      const len = state.filteredRecords.length;
+      state.currentIndex = (state.currentIndex + delta + len) % len;
+      renderProspectCard();
+      const rec = getActiveRecord();
+      if (rec) {
+        applyProspectToScript(rec, true);
+      }
+    }
+
+    function handleRefLookupSubmit(event) {
+      event.preventDefault();
+      const query = (document.getElementById("ref-lookup-input").value || "").trim().toUpperCase();
+      if (!query) {
+        showToast("Enter a Ref# to look up.", "warn");
+        return;
+      }
+
+      const queueIdx = state.filteredRecords.findIndex((r) => r.ref.toUpperCase() === query);
+      if (queueIdx >= 0) {
+        state.outsideRefRecord = null;
+        document.getElementById("out-of-filter-banner").classList.add("hidden");
+        state.currentIndex = queueIdx;
+        renderProspectCard();
+        applyProspectToScript(state.filteredRecords[queueIdx], true);
+        showToast(`Jumped to Ref# ${query} in active queue.`, "success");
+        return;
+      }
+
+      const fullMatch = state.allRecords.find((r) => r.ref.toUpperCase() === query);
+      if (fullMatch) {
+        const banner = document.getElementById("out-of-filter-banner");
+        document.getElementById("out-of-filter-message").textContent =
+          ` Ref# ${fullMatch.ref} (${fullMatch.businessName} • ${fullMatch.className} • ${fullMatch.timeZone}) does not match active Tab 1 filters.`;
+        const inspectBtn = document.getElementById("btn-view-outside-ref");
+        inspectBtn.onclick = () => {
+          state.outsideRefRecord = fullMatch;
+          banner.classList.add("hidden");
+          renderProspectCard();
+          applyProspectToScript(fullMatch, true);
+        };
+        banner.classList.remove("hidden");
+      } else {
+        showToast(`Ref# "${query}" was not found in loaded records.`, "error");
+      }
+    }
+
+    function dismissOutsideRefBanner() {
+      document.getElementById("out-of-filter-banner").classList.add("hidden");
+    }
+
+    function renderProspectCard() {
+      const rec = getActiveRecord();
+      const workspace = document.getElementById("prospect-card-workspace");
+      const emptyState = document.getElementById("empty-card-state");
+      const counterEl = document.getElementById("card-queue-counter");
+
+      if (!rec) {
+        workspace.classList.add("hidden");
+        emptyState.classList.remove("hidden");
+        counterEl.textContent = "Record 0 of 0";
+        return;
+      }
+
+      workspace.classList.remove("hidden");
+      emptyState.classList.add("hidden");
+
+      if (state.outsideRefRecord) {
+        counterEl.textContent = `Out-of-Filter Ref# ${rec.ref}`;
+      } else {
+        counterEl.textContent = `Record ${state.currentIndex + 1} of ${state.filteredRecords.length}`;
+      }
+
+      // 2A.jpeg block
+      document.getElementById("card-ref-badge").textContent = `Ref#: ${rec.ref}`;
+      document.getElementById("card-dm-name").textContent = rec.decisionMaker;
+      document.getElementById("card-designation").textContent = rec.designation;
+      document.getElementById("card-business-name").textContent = rec.businessName;
+      document.getElementById("card-founder").textContent = rec.founder;
+
+      // 2B.jpeg Row A: City + Ask/Enter Neighborhood | Best in Area | Best web Traffic
+      document.getElementById("card-city").textContent = rec.city;
+      document.getElementById("card-tz-label").textContent = `Time Zone: ${rec.timeZone}`;
+      document.getElementById("card-city-prompt-name").textContent = rec.city !== "—" ? rec.city : "this city";
+
+      const hoodInput = document.getElementById("card-neighborhood-input");
+      if (document.activeElement !== hoodInput) {
+        hoodInput.value = rec.neighborhood || "";
+      }
+      updateNeighborhoodTag(rec);
+
+      document.getElementById("card-best-area").textContent = rec.bestArea;
+      document.getElementById("card-best-traffic").textContent = rec.bestTraffic;
+
+      // 2B.jpeg Row B: Website | GMB Link
+      document.getElementById("card-website").textContent = rec.website;
+      document.getElementById("card-gmb-link").textContent = rec.gmbLink;
+
+      // 2B.jpeg Row C: Website Traffic | GMB Reviews | Bounce Rate
+      document.getElementById("card-web-traffic").textContent = rec.trafficDisplay;
+      document.getElementById("card-gmb-reviews").textContent = rec.gmbReviews;
+      document.getElementById("card-bounce-rate").textContent = rec.bounceRate;
+
+      // 2B.jpeg Row D: Separated Offer boxes (Offer 1, Offer 2, ...)
+      const offersContainer = document.getElementById("card-offers-list");
+      document.getElementById("card-offer-badge").textContent = rec.offerAvailable ? `Available: ${rec.offerAvailable}` : "Offers";
+      if (!rec.offersList.length) {
+        offersContainer.innerHTML = `<div class="rounded-xl bg-white/85 border border-[#d7c2c8] px-3 py-2 text-xs text-slate-600">No offer details listed.</div>`;
+      } else {
+        offersContainer.innerHTML = rec.offersList.map((offerItem, idx) => `
+          <div class="rounded-xl bg-white/90 border border-[#d2b8c0] px-3.5 py-2.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#663b47]">Offer ${idx + 1}</div>
+            <div class="text-xs sm:text-sm font-semibold text-slate-900 mt-0.5">${escapeHtml(offerItem)}</div>
+          </div>
+        `).join("");
+      }
+
+      // 2B.jpeg Row D: Separated Treatment boxes (Treatment 1, Treatment 2, ...)
+      const treatmentsContainer = document.getElementById("card-treatments-list");
+      document.getElementById("card-treatment-count").textContent = `${rec.treatmentsList.length} items`;
+      if (!rec.treatmentsList.length) {
+        treatmentsContainer.innerHTML = `<div class="rounded-xl bg-white/85 border border-[#bdd0cf] px-3 py-2 text-xs text-slate-600">No treatments listed.</div>`;
+      } else {
+        treatmentsContainer.innerHTML = rec.treatmentsList.map((trtItem, idx) => `
+          <div class="rounded-xl bg-white/90 border border-[#b4c8c7] px-3.5 py-2.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#2b5250]">Treatment ${idx + 1}</div>
+            <div class="text-xs sm:text-sm font-semibold text-slate-900 mt-0.5">${escapeHtml(trtItem)}</div>
+          </div>
+        `).join("");
+      }
+
+      // Combined CRM / EMR / Booking Platform
+      document.getElementById("card-combined-crm").textContent = rec.combinedCrmBooking;
+
+      // Separate right-side boxes: Class and Branch Count
+      const clsMeta = CLASS_META[rec.className] || CLASS_META["Class 1"];
+      document.getElementById("card-right-class").textContent = rec.className;
+      document.getElementById("card-right-class-desc").textContent = clsMeta.summary;
+
+      const sched = rec._schedEval || evaluateScheduleForProspect(rec);
+      document.getElementById("card-right-branches").textContent = rec.branchCount;
+      document.getElementById("card-schedule-status").textContent = `PKT Check: ${sched.reason}`;
+    }
+
+    function updateNeighborhoodTag(rec) {
+      const tag = document.getElementById("card-neighborhood-tag");
+      if (rec.neighborhoodCustom) {
+        tag.textContent = "Asked / Set";
+        tag.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#d9ece2] text-[#1b4731]";
+      } else if (rec.neighborhood && rec.neighborhood.trim()) {
+        tag.textContent = "In Sheet";
+        tag.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#e2efe9] text-[#264739]";
+      } else {
+        tag.textContent = "Ask on Call";
+        tag.className = "text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#f5e7c8] text-[#6b4914]";
+      }
+    }
+
+    function handleNeighborhoodInput(event) {
+      const rec = getActiveRecord();
+      if (!rec) return;
+      const val = event.target.value;
+      rec.neighborhood = val;
+      rec.neighborhoodCustom = true;
+      updateNeighborhoodTag(rec);
+
+      const cityPart = rec.city && rec.city !== "—" ? rec.city : "";
+      const hoodPart = val.trim();
+      if (cityPart && hoodPart) {
+        state.scriptVars.location = `${hoodPart}, ${cityPart}`;
+      } else if (hoodPart) {
+        state.scriptVars.location = hoodPart;
+      } else if (cityPart) {
+        state.scriptVars.location = cityPart;
+      }
+
+      syncScriptVarFields();
+      if (state.activeTab === 3) {
+        renderTab3();
+      }
+    }
+
+    function openCurrentInTab3() {
+      const rec = getActiveRecord();
+      if (rec) {
+        applyProspectToScript(rec, true);
+      }
+      switchTab(3);
+    }
+
+    // =========================================================================
+    // 10. TAB 3: SCRIPT WITH ASSOCIATED DATA (CLASS 1–5 UNIFIED)
+    // =========================================================================
+    function applyProspectToScript(rec, syncClassFromProspect) {
+      if (!rec) return;
+      const dmOrFounder = rec.decisionMaker && rec.decisionMaker !== "—"
+        ? rec.decisionMaker
+        : (rec.founder && rec.founder !== "—" ? rec.founder : "there");
+
+      const firstOffer = rec.offersList && rec.offersList.length ? rec.offersList[0] : "your current offer";
+      const firstTreatment = rec.treatmentsList && rec.treatmentsList.length ? rec.treatmentsList[0] : "your treatments";
+      const cityPart = rec.city && rec.city !== "—" ? rec.city : "";
+      const hoodPart = rec.neighborhood && rec.neighborhood.trim() ? rec.neighborhood.trim() : "";
+
+      state.scriptVars.dm_name = dmOrFounder;
+      state.scriptVars.clinic_name = rec.businessName;
+      state.scriptVars.offer_name = firstOffer;
+      state.scriptVars.treatment_name = firstTreatment;
+      state.scriptVars.location = hoodPart && cityPart
+        ? `${hoodPart}, ${cityPart}`
+        : (hoodPart || cityPart || "your area");
+
+      if (syncClassFromProspect && CLASS_META[rec.className]) {
+        state.selectedClassScript = rec.className;
+      }
+
+      syncScriptVarFields();
+      if (state.activeTab === 3) {
+        renderTab3();
+      }
+    }
+
+    function reapplyActiveProspectVars() {
+      const rec = getActiveRecord();
+      if (!rec) {
+        showToast("No active prospect selected.", "warn");
+        return;
+      }
+      applyProspectToScript(rec, true);
+      showToast(`Re-filled variables from Ref# ${rec.ref}.`, "success");
+    }
+
+    function syncScriptVarFields() {
+      document.querySelectorAll(".sv-field").forEach((inp) => {
+        const k = inp.getAttribute("data-sv");
+        if (k && Object.prototype.hasOwnProperty.call(state.scriptVars, k)) {
+          if (document.activeElement !== inp) {
+            inp.value = state.scriptVars[k] || "";
+          }
+        }
+      });
+    }
+
+    function onScriptVarChange(event) {
+      const k = event.target.getAttribute("data-sv");
+      if (!k) return;
+      state.scriptVars[k] = event.target.value;
+      if (state.activeTab === 3) {
+        renderScriptCardsList();
+      }
+    }
+
+    function selectScriptClass(clsKey) {
+      if (!CLASS_META[clsKey]) return;
+      state.selectedClassScript = clsKey;
+      state.editingScriptId = null;
+      renderTab3();
+    }
+
+    function setScriptMode(mode) {
+      state.scriptMode = mode;
+      state.editingScriptId = null;
+      const liveBtn = document.getElementById("btn-mode-live");
+      const vmBtn = document.getElementById("btn-mode-voicemail");
+
+      if (mode === "live") {
+        liveBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer bg-[#3a5a40] text-white";
+        vmBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer text-slate-700 hover:bg-slate-100";
+      } else {
+        vmBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer bg-[#335c67] text-white";
+        liveBtn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer text-slate-700 hover:bg-slate-100";
+      }
+      renderScriptCardsList();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function highlightScriptTemplate(templateStr) {
+      const escaped = escapeHtml(templateStr);
+      return escaped.replace(/\{\{(\w+)\}\}/g, (match, key) => {
+        if (Object.prototype.hasOwnProperty.call(state.scriptVars, key)) {
+          const val = (state.scriptVars[key] || "").trim();
+          if (val) {
+            return `<span class="var-pill-filled">${escapeHtml(val)}</span>`;
+          }
+          return `<span class="var-pill-missing">[${escapeHtml(key)}]</span>`;
+        }
+        return match;
+      });
+    }
+
+    function resolvePlainScript(templateStr) {
+      return String(templateStr || "").replace(/\{\{(\w+)\}\}/g, (match, key) => {
+        if (Object.prototype.hasOwnProperty.call(state.scriptVars, key)) {
+          const val = (state.scriptVars[key] || "").trim();
+          return val || `[${key}]`;
+        }
+        return match;
+      });
+    }
+
+    function renderTab3() {
+      // Render Class 1 - Class 5 pills
+      const pillsEl = document.getElementById("class-script-pills");
+      pillsEl.innerHTML = ["Class 1", "Class 2", "Class 3", "Class 4", "Class 5"].map((cls) => {
+        const active = state.selectedClassScript === cls;
+        const meta = CLASS_META[cls];
+        return `
+          <button
+            type="button"
+            onclick="selectScriptClass('${cls}')"
+            class="px-3.5 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer ${
+              active
+                ? "bg-[#335c67] text-white border-[#335c67] shadow-2xs"
+                : "bg-white text-slate-800 border-[#cbd5e1] hover:bg-slate-50"
+            }"
+          >
+            ${cls} <span class="font-semibold opacity-80 hidden sm:inline">• ${escapeHtml(meta.summary)}</span>
+          </button>
+        `;
+      }).join("");
+
+      renderAssociatedProspectPanel();
+      syncScriptVarFields();
+      renderScriptCardsList();
+    }
+
+    function renderAssociatedProspectPanel() {
+      const rec = getActiveRecord();
+      if (!rec) {
+        document.getElementById("assoc-business").textContent = "No active prospect";
+        document.getElementById("assoc-class-ref").textContent = "—";
+        document.getElementById("assoc-dm-founder").textContent = "—";
+        document.getElementById("assoc-phone").textContent = "—";
+        document.getElementById("assoc-city-hood-tz").textContent = "—";
+        document.getElementById("assoc-treatments-bullets").innerHTML = "<li>—</li>";
+        document.getElementById("assoc-offers-bullets").innerHTML = "<li>—</li>";
+        document.getElementById("assoc-sdr-notes").textContent = "—";
+        return;
+      }
+
+      document.getElementById("assoc-business").textContent = rec.businessName;
+      document.getElementById("assoc-class-ref").textContent = `${rec.className} • ${rec.ref}`;
+      document.getElementById("assoc-dm-founder").textContent = `${rec.decisionMaker} / Founder: ${rec.founder}`;
+      document.getElementById("assoc-phone").textContent = rec.phone;
+      const hoodLabel = rec.neighborhood && rec.neighborhood.trim() ? rec.neighborhood.trim() : "Not entered yet";
+      document.getElementById("assoc-city-hood-tz").textContent = `${rec.city} • Neighborhood: ${hoodLabel} (${rec.timeZone})`;
+
+      const trtList = document.getElementById("assoc-treatments-bullets");
+      trtList.innerHTML = rec.treatmentsList.length
+        ? rec.treatmentsList.map((t) => `<li>${escapeHtml(t)}</li>`).join("")
+        : "<li>—</li>";
+
+      const offList = document.getElementById("assoc-offers-bullets");
+      offList.innerHTML = rec.offersList.length
+        ? rec.offersList.map((o) => `<li>${escapeHtml(o)}</li>`).join("")
+        : "<li>—</li>";
+
+      document.getElementById("assoc-sdr-notes").textContent = `${rec.sdrNotes} | Best Solution: ${rec.bestSolution}`;
+    }
+
+    function renderScriptCardsList() {
+      const container = document.getElementById("script-cards-list");
+      const clsKey = state.selectedClassScript;
+      const mode = state.scriptMode;
+      const cards = (state.scriptsByClass[clsKey] && state.scriptsByClass[clsKey][mode]) || [];
+
+      const varKeys = [
+        "dm_name",
+        "clinic_name",
+        "offer_name",
+        "treatment_name",
+        "location",
+        "front_desk",
+        "callback_time",
+        "slot_2",
+        "sdr_name",
+        "channels"
+      ];
+
+      container.innerHTML = cards.map((card) => {
+        const isEditing = state.editingScriptId === card.id;
+        if (isEditing) {
+          return `
+            <article class="rounded-2xl border-2 border-[#335c67] bg-white p-4 sm:p-5 shadow-2xs space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-[#335c67] text-white text-xs font-extrabold">${escapeHtml(card.step)}</span>
+                <button
+                  type="button"
+                  onclick="finishCardEdit('${card.id}')"
+                  class="px-3 py-1.5 rounded-xl bg-[#3a5a40] hover:bg-[#2c4531] text-white text-xs font-extrabold cursor-pointer"
+                >
+                  ✓ Done Editing
+                </button>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                ${varKeys.map((vk) => `
+                  <button
+                    type="button"
+                    onclick="insertTokenIntoCard('${card.id}', '${vk}')"
+                    class="px-2 py-1 rounded-lg bg-[#e6eef5] hover:bg-[#d5e3ef] text-[#1e3a52] text-[11px] font-bold border border-[#b8c7d4] cursor-pointer"
+                  >
+                    + {{${vk}}}
+                  </button>
+                `).join("")}
+              </div>
+
+              <textarea
+                id="card-editor-textarea-${card.id}"
+                rows="3"
+                oninput="updateCardDraft('${card.id}', this.value)"
+                class="w-full rounded-xl border border-[#8fa9bf] bg-[#f8fafc] p-3 text-sm font-medium text-slate-900 outline-none"
+              >${escapeHtml(card.text)}</textarea>
+            </article>
+          `;
+        }
+
+        return `
+          <article class="rounded-2xl border border-[#cbd5e1] bg-white p-4 sm:p-5 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#e2e8f0]">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg bg-[#e6eef5] text-[#1e3a52] text-xs font-extrabold border border-[#c3d2df]">
+                  ${escapeHtml(card.step)}
+                </span>
+                <span class="text-xs font-semibold text-slate-500">
+                  Tonality: ${escapeHtml(card.tonality)}
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  onclick="copyScriptLine('${card.id}')"
+                  class="px-3 py-1 rounded-xl border border-[#cbd5e1] bg-[#f8fafc] hover:bg-[#f1f5f9] text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  onclick="startCardEdit('${card.id}')"
+                  class="px-3 py-1 rounded-xl border border-[#b8c7d4] bg-[#e6eef5] hover:bg-[#d6e4f0] text-xs font-extrabold text-[#1e3a52] cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+            </div>
+
+            <div class="script-line-display">
+              ${highlightScriptTemplate(card.text)}
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function startCardEdit(cardId) {
+      state.editingScriptId = cardId;
+      renderScriptCardsList();
+      const ta = document.getElementById(`card-editor-textarea-${cardId}`);
+      if (ta) ta.focus();
+    }
+
+    function updateCardDraft(cardId, newText) {
+      const list = state.scriptsByClass[state.selectedClassScript][state.scriptMode];
+      const item = list.find((c) => c.id === cardId);
+      if (item) item.text = newText;
+    }
+
+    function finishCardEdit() {
+      state.editingScriptId = null;
+      renderScriptCardsList();
+      showToast("Script updated.", "success");
+    }
+
+    function insertTokenIntoCard(cardId, varKey) {
+      const ta = document.getElementById(`card-editor-textarea-${cardId}`);
+      if (!ta) return;
+      const token = `{{${varKey}}}`;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+      updateCardDraft(cardId, ta.value);
+      ta.focus();
+      const pos = start + token.length;
+      ta.setSelectionRange(pos, pos);
+    }
+
+    function copyScriptLine(cardId) {
+      const list = state.scriptsByClass[state.selectedClassScript][state.scriptMode];
+      const item = list.find((c) => c.id === cardId);
+      if (!item) return;
+      const plain = resolvePlainScript(item.text);
+      try {
+        const helper = document.createElement("textarea");
+        helper.value = plain;
+        helper.style.position = "fixed";
+        helper.style.left = "-9999px";
+        document.body.appendChild(helper);
+        helper.select();
+        document.execCommand("copy");
+        document.body.removeChild(helper);
+        showToast("Copied script line.", "success");
+      } catch (err) {
+        showToast("Unable to copy in this environment.", "warn");
+      }
+    }
+
+    // =========================================================================
+    // 11. LIVE PKT CLOCK & STARTUP INITIALIZATION
+    // =========================================================================
+    function updatePktClockDisplay() {
+      const pkt = getEffectivePktNow();
+      document.getElementById("pkt-clock-readout").textContent = pkt.formatted;
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadRowsIntoState(DEFAULT_SHEET1_ROWS, "Primary Data Source (Sheet1)");
+      updatePktClockDisplay();
+      setInterval(() => {
+        if (!state.pktSim.enabled) {
+          updatePktClockDisplay();
+          if (state.activeTab === 1) {
+            applyAllFilters();
+          }
+        }
+      }, 30000);
+    });
+  </script>
+</body>
+</html>
