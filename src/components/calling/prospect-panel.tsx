@@ -24,6 +24,43 @@ function LinkValue({ value }: { value: string }) {
   );
 }
 
+function LinkOrLabel({ value, label }: { value: string; label: string }) {
+  const href = asHref(value);
+  if (!href) return <span className="text-muted">{value || "—"}</span>;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="inline-flex items-center gap-1.5 text-accent underline-offset-4 hover:underline"
+    >
+      {label}
+      <ExternalLink className="size-3 shrink-0" />
+    </a>
+  );
+}
+
+function EmailValue({ value }: { value: string }) {
+  if (!value) return <span className="text-muted">—</span>;
+  return (
+    <a href={`mailto:${value}`} className="break-all text-accent underline-offset-4 hover:underline">
+      {value}
+    </a>
+  );
+}
+
+/** Sheet headers already shown on the card; anything else lands in "Other sheet fields". */
+const SHOWN_HEADERS = new Set(
+  [
+    "opportunity name", "primary phone", "class", "website link", "website traffic", "traffic data source", "bounce rate",
+    "pipeline", "stage", "gmb reviews", "gmb link (main office)", "primary treatment", "crm / emr / booking platform",
+    "city", "state", "postal code", "time zone", "founder / owner name", "founder / owner title", "decision maker name",
+    "decision maker role", "dm / owner direct email", "primary email", "offer available", "offer details",
+    "meta ads library link", "google ads link", "ready-to-use dm cold call opener", "best medspa in neighborhood",
+    "best medspa in city", "refrence #", "neighbourhood", "neighborhood", "branch count",
+  ],
+);
+
 function NumberedList({ items, empty }: { items: string[]; empty: string }) {
   if (!items.length) return <p className="text-sm text-muted">{empty}</p>;
   return (
@@ -160,23 +197,57 @@ export function ProspectPanel({ c }: { c: Calling }) {
                   <Chip size="sm" variant="secondary">
                     {rec.className}
                   </Chip>
+                  {rec.stage !== "—" ? (
+                    <Chip size="sm" variant="tertiary">
+                      Stage · {rec.stage}
+                    </Chip>
+                  ) : null}
+                  {rec.pipeline ? (
+                    <Chip size="sm" variant="tertiary">
+                      Pipeline · {rec.pipeline}
+                    </Chip>
+                  ) : null}
                 </div>
                 <h2 className="text-balance text-2xl leading-tight font-semibold tracking-[-0.02em]">{rec.businessName}</h2>
+                {rec.opportunityName && rec.opportunityName !== rec.businessName ? (
+                  <p className="text-[13px] text-muted">Opportunity · {rec.opportunityName}</p>
+                ) : null}
               </div>
             </div>
             <div className="grid gap-5 sm:grid-cols-3">
               <KV label="Decision maker" valueClassName="text-base font-semibold">
                 {rec.decisionMaker}
               </KV>
-              <KV label="Designation">{rec.designation}</KV>
-              <KV label="Founder">{rec.founder}</KV>
+              <KV label="Decision maker role">{rec.designation}</KV>
+              <KV label="Founder / owner">
+                <div>{rec.founder}</div>
+                {rec.founderTitle ? <div className="mt-0.5 text-xs font-normal text-muted">{rec.founderTitle}</div> : null}
+              </KV>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <KV label="DM / owner direct email">
+                <EmailValue value={rec.dmEmail} />
+              </KV>
+              <KV label="Primary email">
+                <EmailValue value={rec.primaryEmail} />
+              </KV>
             </div>
           </div>
+
+          {/* cold call opener */}
+          {rec.coldCallOpener ? (
+            <div className="space-y-2 p-5">
+              <div className="label-mono">Ready-to-use DM cold call opener</div>
+              <blockquote className="rounded-lg border-l-2 border-accent bg-secondary/50 px-4 py-3 text-sm leading-relaxed">
+                {rec.coldCallOpener}
+              </blockquote>
+            </div>
+          ) : null}
 
           {/* location */}
           <div className="grid gap-5 p-5 md:grid-cols-3">
             <KV label="City">
-              <div>{rec.city}</div>
+              <div>{[rec.city !== "—" ? rec.city : "", rec.state, rec.postalCode].filter(Boolean).join(", ") || "—"}</div>
               <div className="mt-0.5 text-xs font-normal text-muted">Time zone · {rec.timeZone}</div>
             </KV>
 
@@ -201,8 +272,9 @@ export function ProspectPanel({ c }: { c: Calling }) {
             </div>
 
             <div className="grid gap-4">
-              <KV label="Best in area">{rec.bestArea}</KV>
-              <KV label="Best web traffic">{rec.bestTraffic}</KV>
+              <KV label="Best MedSpa in neighborhood">{rec.bestArea}</KV>
+              <KV label="Best MedSpa in city">{rec.bestInCity}</KV>
+              {rec.bestTraffic ? <KV label="Best web traffic">{rec.bestTraffic}</KV> : null}
             </div>
           </div>
 
@@ -212,7 +284,13 @@ export function ProspectPanel({ c }: { c: Calling }) {
               <LinkValue value={rec.website} />
             </KV>
             <KV label="GMB link">
-              <LinkValue value={rec.gmbLink} />
+              <LinkOrLabel value={rec.gmbLink} label="Open Google Business profile" />
+            </KV>
+            <KV label="Meta Ads Library">
+              <LinkOrLabel value={rec.metaAdsLink} label="Open Meta ads" />
+            </KV>
+            <KV label="Google Ads Transparency">
+              <LinkOrLabel value={rec.googleAdsLink} label="Open Google ads" />
             </KV>
           </div>
 
@@ -226,6 +304,9 @@ export function ProspectPanel({ c }: { c: Calling }) {
               <div key={label} className="space-y-1.5 p-5">
                 <dt className="label-mono">{label}</dt>
                 <dd className="num text-2xl font-semibold tracking-[-0.02em]">{value}</dd>
+                {label === "Website traffic" && rec.trafficSource ? (
+                  <dd className="text-xs text-muted">{rec.trafficSource}</dd>
+                ) : null}
               </div>
             ))}
           </dl>
@@ -255,6 +336,24 @@ export function ProspectPanel({ c }: { c: Calling }) {
           <div className="p-5">
             <KV label="CRM / EMR / Booking platform">{rec.crm}</KV>
           </div>
+
+          {/* any sheet column not shown above */}
+          {(() => {
+            const extra = Object.entries(rec.raw).filter(([k, v]) => k && v && !SHOWN_HEADERS.has(k.toLowerCase()));
+            if (!extra.length) return null;
+            return (
+              <div className="space-y-3 p-5">
+                <div className="label-mono">Other sheet fields</div>
+                <div className="grid gap-5 md:grid-cols-2">
+                  {extra.map(([k, v]) => (
+                    <KV key={k} label={k}>
+                      {asHref(v) ? <LinkValue value={v} /> : v}
+                    </KV>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </Panel>
 
         {/* ------------------------------------------------------------ aside */}

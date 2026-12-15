@@ -147,7 +147,24 @@ export function normalizeProspectRecord(rawObj: RawRow, idx: number): Prospect {
     bounceRate: pick("bounce rate") || "—",
     bestSolution: pick("best solution to present") || "—",
     sdrNotes: pick("notes for sdr") || "—",
-    bestArea: pick("top performerer in neighbourhood/town", "top performer in neighbourhood/town", "best in area") || "Not listed in sheet (blank)",
-    bestTraffic: pick("top performerer traffic", "top performer traffic", "best web traffic") || "Not listed in sheet (blank)",
+    bestArea:
+      pick("best medspa in neighborhood", "best medspa in neighbourhood", "top performerer in neighbourhood/town", "top performer in neighbourhood/town", "best in area") ||
+      "Not listed in sheet (blank)",
+    bestTraffic: pick("top performerer traffic", "top performer traffic", "best web traffic"),
+    bestInCity: pick("best medspa in city", "best in city") || "Not listed in sheet (blank)",
+    opportunityName: oppName,
+    trafficSource: pick("traffic data source", "traffic source"),
+    pipeline: pick("pipeline"),
+    state: pick("state"),
+    postalCode: pick("postal code", "zip", "zip code"),
+    founderTitle: pick("founder / owner title", "founder title"),
+    dmEmail: pick("dm / owner direct email", "dm email", "direct email"),
+    primaryEmail: pick("primary email", "email"),
+    metaAdsLink: pick("meta ads library link", "meta ads link", "facebook ads link"),
+    googleAdsLink: pick("google ads link", "google ads transparency link"),
+    coldCallOpener: pick("ready-to-use dm cold call opener", "cold call opener", "opener"),
+    raw: Object.fromEntries(
+      Object.entries(rawObj || {}).map(([k, v]) => [String(k).trim(), v === null || v === undefined ? "" : String(v).trim()]),
+    ),
   };
 }

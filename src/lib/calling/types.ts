@@ -32,6 +32,20 @@ export interface Prospect {
   sdrNotes: string;
   bestArea: string;
   bestTraffic: string;
+  bestInCity: string;
+  opportunityName: string;
+  trafficSource: string;
+  pipeline: string;
+  state: string;
+  postalCode: string;
+  founderTitle: string;
+  dmEmail: string;
+  primaryEmail: string;
+  metaAdsLink: string;
+  googleAdsLink: string;
+  coldCallOpener: string;
+  /** Every column from the sheet row, so nothing is ever hidden. */
+  raw: Record<string, string>;
 }
 
 export interface PktNow {
