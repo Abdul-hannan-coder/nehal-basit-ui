@@ -97,6 +97,16 @@ function splitMultiItems(raw: string): string[] {
     .filter(Boolean);
 }
 
+function domainHost(rawUrl: string): string {
+  const s = rawUrl.trim();
+  if (!s || s === "—") return "";
+  try {
+    return new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`).hostname.replace(/^www\./i, "");
+  } catch {
+    return s.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  }
+}
+
 export function normalizeProspectRecord(rawObj: RawRow, idx: number): Prospect {
   const lowerMap: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(rawObj || {})) lowerMap[String(k).trim().toLowerCase()] = v;
@@ -119,13 +129,17 @@ export function normalizeProspectRecord(rawObj: RawRow, idx: number): Prospect {
   const className = (classMatch ? `Class ${classMatch[1]}` : "Class 1") as ClassKey;
 
   const trafficRaw = pick("website traffic", "web traffic", "traffic");
+  const website = pick("website link", "website") || "—";
+  const host = domainHost(website);
+  const googleAdsSheet = pick("google ads link", "google ad library", "google ads library", "google ads transparency link");
+  const metaAdsSheet = pick("meta ads library link", "facebook ads library link", "facebook ad library", "fb ads link", "meta ads link");
 
   return {
     ref: refNum,
     businessName,
     phone: pick("primary phone", "phone") || "—",
     className,
-    website: pick("website link", "website") || "—",
+    website,
     trafficDisplay: trafficRaw || "—",
     trafficNum: parseTrafficNumber(trafficRaw),
     gmbReviews: pick("gmb reviews", "gmb review") || "—",
@@ -160,8 +174,11 @@ export function normalizeProspectRecord(rawObj: RawRow, idx: number): Prospect {
     founderTitle: pick("founder / owner title", "founder title"),
     dmEmail: pick("dm / owner direct email", "dm email", "direct email"),
     primaryEmail: pick("primary email", "email"),
-    metaAdsLink: pick("meta ads library link", "meta ads link", "facebook ads link"),
-    googleAdsLink: pick("google ads link", "google ads transparency link"),
+    metaAdsLink: metaAdsSheet || `https://www.facebook.com/ads/library/?q=${encodeURIComponent(businessName)}`,
+    metaAdsFromSheet: Boolean(metaAdsSheet),
+    googleAdsLink:
+      googleAdsSheet || `https://adstransparency.google.com/?region=US&q=${encodeURIComponent(host || businessName)}`,
+    googleAdsFromSheet: Boolean(googleAdsSheet),
     coldCallOpener: pick("ready-to-use dm cold call opener", "cold call opener", "opener"),
     raw: Object.fromEntries(
       Object.entries(rawObj || {}).map(([k, v]) => [String(k).trim(), v === null || v === undefined ? "" : String(v).trim()]),

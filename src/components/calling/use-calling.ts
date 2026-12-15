@@ -12,7 +12,8 @@ import {
   type Prospect,
   type ScheduleEval,
   type ScheduleMode,
-  type ScriptMode,
+  type ScriptAudience,
+  type ScriptTrack,
   type ScriptVarKey,
   type ScriptVars,
   type ScriptsByClass,
@@ -27,20 +28,31 @@ const ALL_TZ = TIMEZONE_OPTIONS.map((t) => t.key);
 const DEFAULT_SOURCE = "Sheet1";
 const normalizeAll = (rows: RawRow[]) => rows.map((r, i) => normalizeProspectRecord(r, i));
 
+/** "Top in X: Clinic Name — ~6,700/mo (...)" -> "Clinic Name" */
+function topPerformerName(bestArea: string): string {
+  if (!bestArea || bestArea.startsWith("Not listed")) return "";
+  const afterColon = bestArea.includes(":") ? bestArea.slice(bestArea.indexOf(":") + 1) : bestArea;
+  return afterColon.split(/\s+[—–-]\s+/)[0].trim() || bestArea;
+}
+
 function deriveScriptVars(rec: Prospect | null): ScriptVars {
   const dm = rec && rec.decisionMaker !== "—" ? rec.decisionMaker : rec && rec.founder !== "—" ? rec.founder : "there";
-  const city = rec && rec.city !== "—" ? rec.city : "";
+  const city = rec && rec.city !== "—" ? rec.city : "your city";
   const hood = rec?.neighborhood.trim() ?? "";
   return {
     dm_name: rec ? dm : "",
     clinic_name: rec?.businessName ?? "",
     offer_name: rec ? (rec.offersList[0] ?? "your current offer") : "",
-    treatment_name: rec ? (rec.treatmentsList[0] ?? "your treatments") : "",
-    location: rec ? (hood && city ? `${hood}, ${city}` : hood || city || "your area") : "",
-    front_desk: "",
+    treatment_name: rec ? (rec.treatmentsList[0] ?? "high-ticket treatments") : "",
+    treatment_2: rec ? (rec.treatmentsList[1] ?? "laser treatments") : "",
+    locality: rec ? hood || city : "",
+    city_name: rec ? city : "",
+    monthly_traffic: rec ? (rec.trafficDisplay !== "—" ? rec.trafficDisplay : "a few thousand") : "",
+    top_performer: rec ? topPerformerName(rec.bestArea) || `top local clinics in ${hood || city}` : "",
     callback_time: "2:00 PM",
     slot_2: "Tomorrow at 10:00 AM",
     sdr_name: "Basit Saeed",
+    caller_origin: "Kalispell, Montana",
     channels: "SMS or Email",
   };
 }
@@ -72,7 +84,8 @@ export function useCalling() {
   const [pendingOutsideRef, setPendingOutsideRef] = useState<string | null>(null);
 
   // ---- script ----------------------------------------------------------
-  const [scriptMode, setScriptMode] = useState<ScriptMode>("live");
+  const [scriptAudience, setScriptAudience] = useState<ScriptAudience>("gatekeeper");
+  const [scriptTrack, setScriptTrack] = useState<ScriptTrack>("offer");
   const [scripts, setScripts] = useState<ScriptsByClass>(() => structuredClone(DEFAULT_CLASS_SCRIPTS));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [classOverride, setClassOverride] = useState<{ ref: string; cls: ClassKey } | null>(null);
@@ -298,11 +311,11 @@ export function useCalling() {
     (value: string) => {
       if (!active) return;
       setHoods((cur) => ({ ...cur, [active.ref]: value }));
-      // a typed neighborhood should flow into {{location}} unless it was hand-edited
+      // a typed neighborhood flows into {{locality}}, replacing any hand-edit (matches the HTML)
       setVarOverrides((cur) => {
-        if (!cur || cur.ref !== active.ref || !("location" in cur.values)) return cur;
-        const { location, ...rest } = cur.values;
-        void location;
+        if (!cur || cur.ref !== active.ref || !("locality" in cur.values)) return cur;
+        const { locality, ...rest } = cur.values;
+        void locality;
         return { ref: cur.ref, values: rest };
       });
     },
@@ -337,8 +350,12 @@ export function useCalling() {
     },
     [active],
   );
-  const changeScriptMode = useCallback((m: ScriptMode) => {
-    setScriptMode(m);
+  const changeScriptAudience = useCallback((a: ScriptAudience) => {
+    setScriptAudience(a);
+    setEditingId(null);
+  }, []);
+  const changeScriptTrack = useCallback((t: ScriptTrack) => {
+    setScriptTrack(t);
     setEditingId(null);
   }, []);
   const updateCardText = useCallback(
@@ -347,11 +364,14 @@ export function useCalling() {
         ...cur,
         [scriptClass]: {
           ...cur[scriptClass],
-          [scriptMode]: cur[scriptClass][scriptMode].map((c) => (c.id === id ? { ...c, text } : c)),
+          [scriptAudience]: {
+            ...cur[scriptClass][scriptAudience],
+            [scriptTrack]: cur[scriptClass][scriptAudience][scriptTrack].map((c) => (c.id === id ? { ...c, text } : c)),
+          },
         },
       }));
     },
-    [scriptClass, scriptMode],
+    [scriptClass, scriptAudience, scriptTrack],
   );
 
   return {
@@ -362,7 +382,7 @@ export function useCalling() {
     toggleTz, toggleClass, toggleBucket, resetFilters,
     pkt, evals, filtered, safeIndex, active, outsideRef, pendingOutsideRef, setPendingOutsideRef,
     jumpTo, navigate, lookupRef, inspectOutside, setNeighborhood,
-    scriptMode, changeScriptMode, scripts, editingId, setEditingId, scriptClass, selectClass,
+    scriptAudience, changeScriptAudience, scriptTrack, changeScriptTrack, scripts, editingId, setEditingId, scriptClass, selectClass,
     scriptVars, setVar, refill, updateCardText, classMeta,
   };
 }

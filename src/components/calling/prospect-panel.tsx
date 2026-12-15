@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Alert, Button, Chip, Kbd } from "@heroui/react";
-import { ArrowLeft, ArrowRight, ExternalLink, Phone, ScrollText } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, ScrollText } from "lucide-react";
+import { GHL_DASHBOARD_URL, PhoneLink } from "@/components/phone-link";
 import { Input } from "@/components/ui/input";
 import { asHref, Dot, KV, Panel } from "@/components/kit";
 import type { Prospect } from "@/lib/calling/types";
@@ -246,8 +247,11 @@ export function ProspectPanel({ c }: { c: Calling }) {
 
           {/* location */}
           <div className="grid gap-5 p-5 md:grid-cols-3">
-            <KV label="City">
-              <div>{[rec.city !== "—" ? rec.city : "", rec.state, rec.postalCode].filter(Boolean).join(", ") || "—"}</div>
+            <KV label="City & neighborhood">
+              <div>
+                {[rec.city !== "—" ? rec.city : "", rec.state, rec.postalCode].filter(Boolean).join(", ") || "—"}
+                <span className="text-muted"> · {rec.neighborhood.trim() || "—"}</span>
+              </div>
               <div className="mt-0.5 text-xs font-normal text-muted">Time zone · {rec.timeZone}</div>
             </KV>
 
@@ -265,7 +269,7 @@ export function ProspectPanel({ c }: { c: Calling }) {
                 key={rec.ref}
                 value={rec.neighborhood}
                 onChange={(e) => c.setNeighborhood(e.target.value)}
-                placeholder={`Ask & enter neighborhood in ${rec.city !== "—" ? rec.city : "this city"}…`}
+                placeholder={`Ask neighborhood in ${rec.city !== "—" ? rec.city : "this city"}…`}
                 className="h-9 bg-card"
                 autoComplete="off"
               />
@@ -286,12 +290,37 @@ export function ProspectPanel({ c }: { c: Calling }) {
             <KV label="GMB link">
               <LinkOrLabel value={rec.gmbLink} label="Open Google Business profile" />
             </KV>
-            <KV label="Meta Ads Library">
-              <LinkOrLabel value={rec.metaAdsLink} label="Open Meta ads" />
-            </KV>
-            <KV label="Google Ads Transparency">
-              <LinkOrLabel value={rec.googleAdsLink} label="Open Google ads" />
-            </KV>
+          </div>
+
+          {/* ad libraries */}
+          <div className="grid gap-3 p-5 md:grid-cols-2">
+            {[
+              { label: "Google Ad Library", href: rec.googleAdsLink, fromSheet: rec.googleAdsFromSheet, cta: "Open Google Ad Library" },
+              { label: "Facebook Ad Library", href: rec.metaAdsLink, fromSheet: rec.metaAdsFromSheet, cta: "Open Facebook Ad Library" },
+            ].map((ad) => (
+              <div key={ad.label} className="flex flex-col justify-between gap-3 rounded-xl border bg-secondary/50 p-4">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="label-mono">{ad.label}</div>
+                    <Chip size="sm" variant="tertiary" color={ad.fromSheet ? "success" : "warning"}>
+                      {ad.fromSheet ? "Sheet link" : "Search fallback"}
+                    </Chip>
+                  </div>
+                  <p className="truncate text-xs text-muted" title={ad.href}>
+                    {ad.href.replace(/^https?:\/\//i, "")}
+                  </p>
+                </div>
+                <a
+                  href={ad.href}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="press inline-flex w-fit items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground hover:bg-accent/85"
+                >
+                  {ad.cta}
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+            ))}
           </div>
 
           {/* metrics */}
@@ -360,14 +389,15 @@ export function ProspectPanel({ c }: { c: Calling }) {
         <aside className="grid gap-4 sm:grid-cols-2 xl:sticky xl:top-28 xl:col-span-3 xl:grid-cols-1">
           <Panel className="space-y-1.5 p-4">
             <div className="label-mono">Primary phone</div>
+            <PhoneLink phone={rec.phone} className="text-base font-semibold" />
             {rec.phone !== "—" ? (
-              <a href={`tel:${rec.phone.replace(/[^\d+]/g, "")}`} className="num inline-flex items-center gap-2 font-mono text-base font-semibold text-accent">
-                <Phone className="size-4" />
-                {rec.phone}
-              </a>
-            ) : (
-              <div className="text-sm text-muted">—</div>
-            )}
+              <p className="text-xs text-muted">
+                Click to copy ·{" "}
+                <a href={GHL_DASHBOARD_URL} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+                  Open GHL
+                </a>
+              </p>
+            ) : null}
           </Panel>
 
           <Panel className="space-y-1.5 p-4">

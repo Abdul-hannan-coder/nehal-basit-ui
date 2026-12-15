@@ -1,6 +1,7 @@
 export type TzKey = "Eastern" | "Central" | "Mountain" | "Pacific";
 export type ClassKey = "Class 1" | "Class 2" | "Class 3" | "Class 4" | "Class 5";
-export type ScriptMode = "live" | "voicemail";
+export type ScriptAudience = "gatekeeper" | "dm" | "voicemail";
+export type ScriptTrack = "offer" | "treatment";
 export type ScheduleMode = "both" | "day" | "time";
 
 export interface Prospect {
@@ -41,8 +42,11 @@ export interface Prospect {
   founderTitle: string;
   dmEmail: string;
   primaryEmail: string;
+  /** From the sheet, or a search link when the sheet cell is blank. */
   metaAdsLink: string;
+  metaAdsFromSheet: boolean;
   googleAdsLink: string;
+  googleAdsFromSheet: boolean;
   coldCallOpener: string;
   /** Every column from the sheet row, so nothing is ever hidden. */
   raw: Record<string, string>;
@@ -75,7 +79,7 @@ export interface ScriptCard {
   text: string;
 }
 
-export type ScriptsByClass = Record<ClassKey, Record<ScriptMode, ScriptCard[]>>;
+export type ScriptsByClass = Record<ClassKey, Record<ScriptAudience, Record<ScriptTrack, ScriptCard[]>>>;
 
 export interface ClassMeta {
   label: string;
@@ -88,11 +92,15 @@ export const SCRIPT_VAR_KEYS = [
   "clinic_name",
   "offer_name",
   "treatment_name",
-  "location",
-  "front_desk",
+  "treatment_2",
+  "locality",
+  "city_name",
+  "monthly_traffic",
+  "top_performer",
   "callback_time",
   "slot_2",
   "sdr_name",
+  "caller_origin",
   "channels",
 ] as const;
 

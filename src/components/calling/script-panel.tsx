@@ -5,25 +5,48 @@ import { Button, Chip, Tabs } from "@heroui/react";
 import { Check, Copy, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Choice } from "@/components/choice";
+import { PhoneLink } from "@/components/phone-link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { KV, Panel, PanelHead } from "@/components/kit";
 import { cn } from "@/lib/utils";
-import { CLASS_KEYS, SCRIPT_VAR_KEYS, type ScriptMode, type ScriptVarKey, type ScriptVars } from "@/lib/calling/types";
+import {
+  CLASS_KEYS,
+  SCRIPT_VAR_KEYS,
+  type ScriptAudience,
+  type ScriptTrack,
+  type ScriptVarKey,
+  type ScriptVars,
+} from "@/lib/calling/types";
 import type { Calling } from "./use-calling";
 
 const VAR_LABELS: Record<ScriptVarKey, string> = {
   dm_name: "Decision maker / founder",
   clinic_name: "Business / clinic name",
-  offer_name: "Offer name",
-  treatment_name: "Treatment name",
-  location: "Location (city / neighborhood)",
-  front_desk: "Front desk name",
-  callback_time: "Callback time",
+  offer_name: "Offer / membership name",
+  treatment_name: "Treatment 1 (primary)",
+  treatment_2: "Treatment 2 (secondary)",
+  locality: "Locality / neighborhood",
+  city_name: "City",
+  monthly_traffic: "Monthly traffic [X]",
+  top_performer: "Top performer name",
+  callback_time: "Callback time / slot",
   slot_2: "Secondary slot",
-  sdr_name: "SDR name",
+  sdr_name: "Caller name",
+  caller_origin: "Calling from",
   channels: "Channels",
+};
+
+const AUDIENCE_LABEL: Record<ScriptAudience, string> = {
+  gatekeeper: "Gatekeeper script",
+  dm: "Decision maker script",
+  voicemail: "Voicemail",
+};
+
+const TRACK_LABEL: Record<ScriptTrack, string> = {
+  offer: "Part 1: Offer script",
+  treatment: "Part 2: Treatment script",
 };
 
 const TOKEN = /(\{\{\w+\}\})/g;
@@ -71,7 +94,7 @@ async function copyText(text: string) {
 export function ScriptPanel({ c }: { c: Calling }) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const rec = c.active;
-  const cards = c.scripts[c.scriptClass][c.scriptMode];
+  const cards = c.scripts[c.scriptClass][c.scriptAudience][c.scriptTrack];
 
   const insertToken = (id: string, key: ScriptVarKey, current: string) => {
     const ta = taRef.current;
@@ -99,29 +122,48 @@ export function ScriptPanel({ c }: { c: Calling }) {
             <p className="max-w-[65ch] text-[13px] leading-snug text-muted">{c.classMeta[c.scriptClass].description}</p>
           </div>
 
-          <Tabs selectedKey={c.scriptMode} onSelectionChange={(k) => c.changeScriptMode(k as ScriptMode)} variant="primary">
+          <Tabs
+            selectedKey={c.scriptAudience}
+            onSelectionChange={(k) => c.changeScriptAudience(k as ScriptAudience)}
+            variant="primary"
+          >
             <Tabs.ListContainer>
-              <Tabs.List aria-label="Script type">
-                <Tabs.Tab id="live">
-                  Live call
-                  <Tabs.Indicator />
-                </Tabs.Tab>
-                <Tabs.Tab id="voicemail">
-                  Voicemail
-                  <Tabs.Indicator />
-                </Tabs.Tab>
+              <Tabs.List aria-label="Who you are talking to">
+                {(Object.keys(AUDIENCE_LABEL) as ScriptAudience[]).map((a) => (
+                  <Tabs.Tab key={a} id={a}>
+                    {AUDIENCE_LABEL[a]}
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                ))}
               </Tabs.List>
             </Tabs.ListContainer>
           </Tabs>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Script class">
-          {CLASS_KEYS.map((k) => (
-            <Choice key={k} pressed={c.scriptClass === k} onPressedChange={() => c.selectClass(k)}>
-              {k}
-              <span className="hidden font-normal opacity-75 lg:inline">· {c.classMeta[k].summary}</span>
-            </Choice>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Script class">
+            {CLASS_KEYS.map((k) => (
+              <Choice key={k} pressed={c.scriptClass === k} onPressedChange={() => c.selectClass(k)}>
+                {k}
+                <span className="hidden font-normal opacity-75 lg:inline">· {c.classMeta[k].summary}</span>
+              </Choice>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Script track">
+            {(Object.keys(TRACK_LABEL) as ScriptTrack[]).map((t) => (
+              <Choice key={t} pressed={c.scriptTrack === t} onPressedChange={() => c.changeScriptTrack(t)}>
+                {TRACK_LABEL[t]}
+              </Choice>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-secondary/60 px-3.5 py-2.5 text-xs">
+          <span className="font-semibold text-secondary-foreground">
+            Active: {c.scriptClass} · {AUDIENCE_LABEL[c.scriptAudience]} · {c.scriptTrack === "offer" ? "Offer track" : "Treatment track"}
+          </span>
+          <span className="text-muted">{c.classMeta[c.scriptClass].description}</span>
         </div>
       </Panel>
 
@@ -224,8 +266,8 @@ export function ScriptPanel({ c }: { c: Calling }) {
                 <KV label="Decision maker / founder">
                   {rec.decisionMaker} <span className="text-muted">/ {rec.founder}</span>
                 </KV>
-                <KV label="Primary phone" valueClassName="num font-mono">
-                  {rec.phone}
+                <KV label="Primary phone">
+                  <PhoneLink phone={rec.phone} showIcon={false} />
                 </KV>
                 <KV label="City · neighborhood · zone" className="sm:col-span-2">
                   {rec.city} · {rec.neighborhood.trim() || <span className="text-muted">Not entered yet</span>} · {rec.timeZone}
