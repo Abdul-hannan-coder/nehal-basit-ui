@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PhoneCall } from "lucide-react";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,13 +31,14 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-sm flex-col justify-center gap-6 px-4">
-      <div className="flex items-center gap-2.5">
-        <span className="grid size-7 place-items-center rounded-md bg-accent text-accent-foreground">
-          <PhoneCall className="size-4" strokeWidth={2.25} />
-        </span>
-        <h1 className="text-lg font-semibold tracking-tight">Sign in to SDR Console</h1>
+      <div className="flex flex-col items-center gap-4 text-center">
+        <Image src="/brand/logo.png" alt="Ads That Converts" width={1271} height={457} priority className="h-12 w-auto" />
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">Sign in to SDR Console</h1>
+          <p className="text-sm text-muted">Use the email and password your team gave you.</p>
+        </div>
       </div>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-2xl border bg-card p-6 shadow-[0_15px_32px_-10px_#1e548536]">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="email">Email</Label>
           <Input id="email" type="email" autoComplete="email" required value={email}

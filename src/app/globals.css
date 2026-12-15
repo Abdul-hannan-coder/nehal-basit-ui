@@ -11,16 +11,16 @@
  * (different meaning). Resolution used here:
  *   --muted   = secondary TEXT colour (HeroUI semantics). shadcn components in
  *               src/components/ui use `bg-secondary` for tinted surfaces instead.
- *   --accent  = the brand teal (HeroUI semantics). shadcn menu hover uses
+ *   --accent  = the brand blue (HeroUI semantics). shadcn menu hover uses
  *               `bg-secondary` instead of `bg-accent`.
  */
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-poppins);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-poppins);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -53,30 +53,39 @@
 :root {
   color-scheme: light;
 
+  /* Ads That Converts brand (adsthatconvert/src/app/globals.css) */
+  --brand-blue: #087ff5;
+  --brand-blue-bright: #1689f8;
+  --brand-navy: #06143f;
+  --brand-navy-soft: #0c245c;
+  --brand-pale: #f5faff;
+  --brand-border: #d9ebfa;
+  --brand-gold: #ffb800;
+
   /* paper + ink */
-  --background: oklch(0.972 0.005 95);
-  --foreground: oklch(0.2 0.02 255);
-  --card: oklch(0.996 0.002 95);
+  --background: var(--brand-pale);
+  --foreground: var(--brand-navy);
+  --card: #ffffff;
   --card-foreground: var(--foreground);
-  --popover: oklch(0.996 0.002 95);
+  --popover: #ffffff;
   --popover-foreground: var(--foreground);
 
-  /* brand: deep teal, lifted from the original calling screen (#335c67) */
-  --accent: oklch(0.43 0.06 205);
-  --accent-foreground: oklch(0.985 0.003 95);
+  /* brand: CTA blue */
+  --accent: var(--brand-blue);
+  --accent-foreground: #ffffff;
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
 
   /* quiet surfaces + text */
-  --secondary: oklch(0.953 0.007 95);
-  --secondary-foreground: var(--foreground);
-  --muted: oklch(0.5 0.016 255);
+  --secondary: #e5f0fc;
+  --secondary-foreground: #0b3970;
+  --muted: #64748b;
   --muted-foreground: var(--muted);
 
   /* hairlines */
-  --border: oklch(0.905 0.008 95);
-  --separator: oklch(0.925 0.007 95);
-  --input: oklch(0.86 0.01 95);
+  --border: var(--brand-border);
+  --separator: #e6f1fb;
+  --input: #c9dff4;
   --ring: var(--accent);
   --focus: var(--accent);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarClock, LogOut, PhoneCall } from "lucide-react";
@@ -17,11 +18,9 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-6 px-4 sm:px-6">
-        <Link href="/calling" className="flex items-center gap-2.5">
-          <span className="grid size-6 place-items-center rounded-md bg-accent text-accent-foreground">
-            <PhoneCall className="size-3.5" strokeWidth={2.25} />
-          </span>
-          <span className="text-sm font-semibold tracking-tight">SDR Console</span>
+        <Link href="/calling" className="flex items-center gap-3" aria-label="Ads That Converts SDR Console">
+          <Image src="/brand/logo.png" alt="Ads That Converts" width={1271} height={457} priority className="h-7 w-auto" />
+          <span className="hidden border-l pl-3 text-[13px] font-semibold tracking-tight text-muted sm:inline">SDR Console</span>
         </Link>
 
         <nav aria-label="Primary" className="flex h-full items-stretch gap-1">
