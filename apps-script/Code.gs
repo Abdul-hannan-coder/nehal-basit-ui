@@ -30,6 +30,8 @@ function doGet(e) {
       return json_({ error: 'Unauthorized' });
     }
 
+    if (e && e.parameter && e.parameter.action === 'getScripts') return getScripts_();
+
     var sheet = getSheet_();
     var values = sheet.getDataRange().getDisplayValues(); // display values keep "6,700", "63.80%", etc.
     if (values.length < 2) return json_({ headers: [], rows: [] });
@@ -65,4 +67,38 @@ function doGet(e) {
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---- Shared call-script edits (stored in a "Scripts" tab, cell A1 as JSON) ---- */
+var SCRIPTS_TAB = 'Scripts';
+
+function scriptsSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SCRIPTS_TAB) || ss.insertSheet(SCRIPTS_TAB);
+}
+
+function getScripts_() {
+  var raw = scriptsSheet_().getRange('A1').getValue();
+  return json_({ overrides: raw ? JSON.parse(raw) : {} });
+}
+
+function doPost(e) {
+  try {
+    var token = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
+    if (token && (!e || !e.parameter || e.parameter.token !== token)) return json_({ error: 'Unauthorized' });
+
+    var body = JSON.parse(e.postData.contents);
+    if (body.action !== 'saveScripts') return json_({ error: 'Unknown action' });
+
+    var lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      scriptsSheet_().getRange('A1').setValue(JSON.stringify(body.overrides || {}));
+    } finally {
+      lock.releaseLock();
+    }
+    return json_({ ok: true });
+  } catch (err) {
+    return json_({ error: String(err) });
+  }
 }

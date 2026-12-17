@@ -26,6 +26,41 @@ export type StatusVariant = "info" | "success" | "warn" | "error";
 
 const ALL_TZ = TIMEZONE_OPTIONS.map((t) => t.key);
 const DEFAULT_SOURCE = "Sheet1";
+const SCRIPTS_KEY = "calling.scriptOverrides.v1";
+
+function applyOverrides(base: ScriptsByClass, ov: Record<string, string>): ScriptsByClass {
+  if (!Object.keys(ov).length) return base;
+  const out = structuredClone(base);
+  for (const aud of Object.values(out)) {
+    for (const tracks of Object.values(aud)) {
+      for (const cards of Object.values(tracks)) {
+        for (const card of cards) if (card.id in ov) card.text = ov[card.id];
+      }
+    }
+  }
+  return out;
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** Save locally right away; push to the shared sheet once typing pauses. */
+function saveOverrides(ov: Record<string, string>) {
+  try {
+    localStorage.setItem(SCRIPTS_KEY, JSON.stringify(ov));
+  } catch {}
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    fetch("/api/scripts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ overrides: ov }),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error();
+      })
+      .catch(() => toast.warning("Script saved on this browser only — couldn't reach the sheet."));
+  }, 1200);
+}
+
 const normalizeAll = (rows: RawRow[]) => rows.map((r, i) => normalizeProspectRecord(r, i));
 
 /** "Top in X: Clinic Name — ~6,700/mo (...)" -> "Clinic Name" */
@@ -86,7 +121,8 @@ export function useCalling() {
   // ---- script ----------------------------------------------------------
   const [scriptAudience, setScriptAudience] = useState<ScriptAudience>("gatekeeper");
   const [scriptTrack, setScriptTrack] = useState<ScriptTrack>("offer");
-  const [scripts, setScripts] = useState<ScriptsByClass>(() => structuredClone(DEFAULT_CLASS_SCRIPTS));
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const scripts: ScriptsByClass = useMemo(() => applyOverrides(DEFAULT_CLASS_SCRIPTS, overrides), [overrides]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [classOverride, setClassOverride] = useState<{ ref: string; cls: ClassKey } | null>(null);
   const [varOverrides, setVarOverrides] = useState<{ ref: string; values: Partial<ScriptVars> } | null>(null);
@@ -358,21 +394,34 @@ export function useCalling() {
     setScriptTrack(t);
     setEditingId(null);
   }, []);
-  const updateCardText = useCallback(
-    (id: string, text: string) => {
-      setScripts((cur) => ({
-        ...cur,
-        [scriptClass]: {
-          ...cur[scriptClass],
-          [scriptAudience]: {
-            ...cur[scriptClass][scriptAudience],
-            [scriptTrack]: cur[scriptClass][scriptAudience][scriptTrack].map((c) => (c.id === id ? { ...c, text } : c)),
-          },
-        },
-      }));
-    },
-    [scriptClass, scriptAudience, scriptTrack],
-  );
+  const updateCardText = useCallback((id: string, text: string) => {
+    setOverrides((cur) => {
+      const next = { ...cur, [id]: text };
+      saveOverrides(next);
+      return next;
+    });
+  }, []);
+
+  // load saved script edits: this browser first (instant), then the shared copy from the sheet
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      try {
+        const local = localStorage.getItem(SCRIPTS_KEY);
+        if (local) setOverrides(JSON.parse(local));
+      } catch {}
+    });
+    fetch("/api/scripts", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.overrides && Object.keys(j.overrides).length) {
+          setOverrides(j.overrides);
+          try {
+            localStorage.setItem(SCRIPTS_KEY, JSON.stringify(j.overrides));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return {
     nowMs, tab, setTab,
