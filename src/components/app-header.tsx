@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarClock, LogOut, PhoneCall } from "lucide-react";
+import { CalendarClock, PhoneCall } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -13,7 +13,6 @@ const NAV = [
 
 export function AppHeader() {
   const pathname = usePathname();
-  if (pathname === "/login") return null;
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
@@ -49,15 +48,6 @@ export function AppHeader() {
           })}
         </nav>
 
-        <form action="/auth/signout" method="post" className="ml-auto">
-          <button
-            type="submit"
-            className="flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-foreground"
-          >
-            <LogOut className="size-3.5" />
-            Sign out
-          </button>
-        </form>
       </div>
     </header>
   );
